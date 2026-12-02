@@ -14,6 +14,10 @@ rex.unbind("ctrl+d")          -- pane.split.right
 rex.unbind("ctrl+shift+d")    -- pane.split.down
 rex.unbind("ctrl+]")          -- pane.focus_next
 rex.unbind("ctrl+shift+m")    -- pane.copy_mode.enter
+rex.unbind("ctrl+shift+n")    -- session.new
+for _, dir in ipairs({ "left", "down", "up", "right" }) do
+  rex.unbind("ctrl+alt+shift+" .. dir) -- pane.move.*
+end
 
 -- ============================================================================
 -- Custom actions
@@ -53,7 +57,7 @@ rex.action({
   end,
 })
 
--- New tab with shell picker (ctrl+b -> C).
+-- New tab with shell picker
 local SHELLS = {
   { id = "wsl",        title = "󰕈  WSL",                subtitle = "wsl.exe",        icon = "terminal", cmd = { "wsl.exe" } },
   { id = "pwsh",       title = "󰨊  PowerShell 7",       subtitle = "pwsh.exe",       icon = "terminal", cmd = { "pwsh.exe" } },
@@ -84,9 +88,15 @@ rex.action({
       if s.id == choice then picked = s; break end
     end
     if not picked then return end
-    rex.call("session.new_window", {
+    local name = rex.ui.input({
+      title = "New Tab Name",
+      placeholder = "Tab name (empty for default)",
+      confirm = "Create",
+    })
+    if name == nil then return end
+    name = name:match("^%s*(.-)%s*$")
+    local req = {
       session_id = ctx.session_id,
-      window_label = picked.title,
       focus = true,
       layout = {
         block = {
@@ -94,8 +104,202 @@ rex.action({
           options = { command = picked.cmd },
         },
       },
-    })
+    }
+    if name ~= "" then req.window_label = name end
+    rex.call("session.new_window", req)
     rex.client.queue("client.tab.goto", { index = -1 })
+  end,
+})
+
+-- Close current session with confirmation (undoable via ctrl+alt+t).
+rex.action({
+  name = "session_close_current",
+  title = "Close Current Session...",
+  keywords = "session close destroy kill",
+  run = function(ctx)
+    if not ctx.session_id then return end
+    local view = rex.call("session.view", { session_id = ctx.session_id })
+    local label = (view and view.label) or ctx.session_id
+    local choice = rex.ui.pick({
+      title = 'Close session "' .. label .. '"?',
+      placeholder = "Enter to confirm, Esc to cancel",
+      confirm = "Choose",
+      items = {
+        { id = "yes", title = "Yes, close session", subtitle = "Undoable with ctrl+alt+t" },
+        { id = "no",  title = "No, keep it" },
+      },
+    })
+    if choice ~= "yes" then return end
+    local list = rex.call("session.list", {})
+    for _, s in ipairs((list and list.sessions) or {}) do
+      if s.session_id ~= ctx.session_id then
+        rex.client.queue("session.select", { session_id = s.session_id })
+        break
+      end
+    end
+    rex.call("session.destroy", { session_id = ctx.session_id, undoable = true })
+  end,
+})
+
+-- Rename current session via command palette input.
+rex.action({
+  name = "session_rename_current",
+  title = "Rename Current Session...",
+  keywords = "session rename label",
+  run = function(ctx)
+    if not ctx.session_id then return end
+    local view = rex.call("session.view", { session_id = ctx.session_id })
+    local current = (view and view.label) or ""
+    local name = rex.ui.input({
+      title = "Rename Session",
+      placeholder = "New session name (empty restores default)",
+      value = current,
+      confirm = "Rename",
+    })
+    if name == nil then return end
+    rex.call("session.set_label", { session_id = ctx.session_id, label = name })
+  end,
+})
+
+-- Create a new session with an optional name via command palette input.
+rex.action({
+  name = "session_new_named",
+  title = "New Session (named)...",
+  keywords = "session new create name",
+  run = function()
+    local name = rex.ui.input({
+      title = "New Session",
+      placeholder = "Session name (empty for auto-name)",
+      confirm = "Create",
+    })
+    if name == nil then return end
+    name = name:match("^%s*(.-)%s*$")
+    local req = {
+      initial_windows = {
+        {
+          layout = {
+            block = {
+              flavor = "com.superlogical.terminal.shell",
+              options = { command = { "wsl.exe" } },
+            },
+          },
+        },
+      },
+    }
+    if name ~= "" then req.label = name end
+    local r = rex.call("session.create", req)
+    if r and r.session_id then
+      rex.client.queue("session.select", { session_id = r.session_id })
+    end
+  end,
+})
+
+-- Scratch terminal: one persistent floating WSL shell per session.
+-- First press opens it in the focused pane's CWD; pressing again minimizes it
+-- (keeping the shell running) and returns focus; pressing again shows it.
+local SCRATCH = "scratch"
+local scratch_return = {}
+
+local function first_block(node)
+  while node and node.split do
+    node = node.split.before
+  end
+  return node and node.block_id
+end
+
+local function foreground(ctx)
+  if not (ctx.session_id and ctx.block_id) then return nil end
+  local p = rex.call("com.superlogical.terminal.process", {
+    session_id = ctx.session_id,
+    block_id = ctx.block_id,
+  })
+  return p and p.foreground
+end
+
+local function pane_cwd(ctx)
+  if not (ctx.session_id and ctx.block_id) then return nil end
+  local ok, r = pcall(rex.call, "com.superlogical.terminal.pwd", {
+    session_id = ctx.session_id,
+    block_id = ctx.block_id,
+  })
+  local p = ok and r and r.pwd
+  if p and p ~= "" then
+    -- Strip file://hostname prefix if OSC 7 sent a file URL
+    p = p:gsub("^file://[^/]*", "")
+    if p:match("^/[A-Za-z]:") then p = p:sub(2) end
+    return p
+  end
+  local fg = foreground(ctx)
+  return fg and fg.cwd
+end
+
+local function find_scratch(session_id)
+  local view = rex.call("session.view", { session_id = session_id })
+  for _, w in ipairs((view and view.windows) or {}) do
+    for _, layer in ipairs(w.layers or {}) do
+      if layer.kind == "floating" then
+        for _, b in ipairs(layer.blocks or {}) do
+          if b.label == SCRATCH then
+            return layer, b.block_id, w
+          end
+        end
+      end
+    end
+  end
+end
+
+rex.action({
+  name = "scratch",
+  title = "Scratch Terminal (toggle)",
+  keywords = "scratch floating popup terminal shell",
+  run = function(ctx)
+    local sid = ctx.session_id
+    if not sid then return end
+    local layer, block, window = find_scratch(sid)
+    if not layer then
+      scratch_return[sid] = ctx.block_id
+      local dir = pane_cwd(ctx)
+      local opts
+      if dir and (dir:sub(1, 1) == "/" or dir:sub(1, 1) == "~") then
+        opts = { command = { "wsl.exe", "--cd", dir } }
+      else
+        opts = { command = { "wsl.exe" }, cwd = dir }
+      end
+      return rex.call("session.new_layer", {
+        session_id = sid,
+        bounds = { 0.1, 0.1, 0.8, 0.8 },
+        focus = true,
+        layout = {
+          block = {
+            flavor = "com.superlogical.terminal.shell",
+            label = SCRATCH,
+            options = opts,
+          },
+        },
+      })
+    end
+    if layer.state == "minimized" or ctx.block_id ~= block then
+      if ctx.block_id ~= block then scratch_return[sid] = ctx.block_id end
+      return rex.call("session.set_layer_state", {
+        session_id = sid,
+        layer_id = layer.layer_id,
+        state = "normal",
+        focus = true,
+      })
+    end
+    rex.call("session.set_layer_state", {
+      session_id = sid,
+      layer_id = layer.layer_id,
+      state = "minimized",
+    })
+    local back = scratch_return[sid]
+    if not back then
+      local tiled = window and window.layers and window.layers[1]
+      back = tiled and tiled.layout and first_block(tiled.layout)
+    end
+    if back then
+      rex.call("session.focus_block", { session_id = sid, block_id = back })
+    end
   end,
 })
 
@@ -107,16 +311,15 @@ rex.action({
 rex.bind(P .. ">ctrl+b", "pane.send_key", { key = "ctrl+b" })
 
 -- Config & UI
-rex.bind(P .. ">r", "client.config.reload")
+-- rex.bind(P .. ">shift+r", "client.config.reload")
 rex.bind(P .. ">b", "client.sidebar.toggle")
 
 -- Tabs (tmux windows)
-rex.bind(P .. ">c", "client.tab.new")                                -- new-window (default: WSL)
-rex.bind(P .. ">shift+c", "new_tab_shell")                           -- new-window (choose shell)
+rex.bind(P .. ">c", "new_tab_shell")                                 -- new-window (pick shell + name)
 rex.bind(P .. ">]", "client.tab.next")                               -- next-window
 rex.bind(P .. ">[", "client.tab.previous")                           -- previous-window
-rex.bind(P .. ">,", "client.tab.rename")                             -- rename-window
-rex.bind(P .. ">shift+7", "client.tab.close")                        -- &  kill-window
+rex.bind(P .. ">r", "client.tab.rename")                             -- rename-window
+-- rex.bind(P .. ">shift+7", "client.tab.close")                     -- &  kill-window
 for i = 1, 9 do
   rex.bind(P .. ">" .. i, "client.tab.goto", { index = i })          -- 1..9 -> tab 1..9
 end
@@ -124,20 +327,29 @@ rex.bind(P .. ">0", "client.tab.goto", { index = 10 })               -- 0 -> tab
 
 -- Panes
 rex.bind(P .. ">enter", "pane_split_auto")                           -- dwindle auto-split (right/down)
-rex.bind(P .. ">o", "pane.focus_next")                               -- o  select-pane -t :.+
+rex.bind("ctrl+/", "scratch")                                        -- toggle floating scratch shell (no leader)
+-- rex.bind(P .. ">o", "pane.focus_next")                               -- o  select-pane -t :.+
 rex.bind(P .. ">v", "pane.copy_mode.enter")                          -- v  copy-mode
 rex.bind(P .. ">h", "pane.focus", { direction = "left" })
 rex.bind(P .. ">j", "pane.focus", { direction = "down" })
 rex.bind(P .. ">k", "pane.focus", { direction = "up" })
 rex.bind(P .. ">l", "pane.focus", { direction = "right" })
-rex.bind(P .. ">shift+h", "pane.resize", { direction = "left" })
-rex.bind(P .. ">shift+j", "pane.resize", { direction = "down" })
-rex.bind(P .. ">shift+k", "pane.resize", { direction = "up" })
-rex.bind(P .. ">shift+l", "pane.resize", { direction = "right" })
+rex.bind(P .. ">shift+h", "pane.move.left")                          -- swap/move pane left
+rex.bind(P .. ">shift+j", "pane.move.down")                          -- swap/move pane down
+rex.bind(P .. ">shift+k", "pane.move.up")                            -- swap/move pane up
+rex.bind(P .. ">shift+l", "pane.move.right")                         -- swap/move pane right
 
 -- Sessions & navigation
-rex.bind(P .. ">s", "pane.go_to")                                    -- Go to Anything
-rex.bind(P .. ">w", "pane.go_to")                                    -- choose-tree
-rex.bind(P .. ">shift+s", "session.switch")                          -- session switcher
-rex.bind(P .. ">shift+9", "session.previous")                        -- (  switch-client -p
-rex.bind(P .. ">shift+0", "session.next")                            -- )  switch-client -n
+rex.bind("ctrl+,", "pane.go_to")                                     -- Go to Anything (no leader)
+
+-- Session mode: ctrl+b -> s (one-shot, exclusive; Esc / q / ctrl+c to exit)
+rex.mode("session", { exclusive = true })
+rex.bind(P .. ">s", "client.mode.enter", { name = "session", once = true })
+rex.bind("session/c", "session_new_named")                           -- create new session (prompt name)
+rex.bind("session/x", "session_close_current")                       -- close current (confirm)
+rex.bind("session/r", "session_rename_current")                      -- rename current
+rex.bind("session/s", "session.switch")                              -- session switcher
+rex.bind("session/[", "session.previous")                            -- previous session
+rex.bind("session/]", "session.next")                                -- next session
+rex.bind("session/q", "client.mode.exit")                            -- cancel
+rex.bind("session/ctrl+c", "client.mode.exit")                       -- cancel
