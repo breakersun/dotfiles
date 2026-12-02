@@ -58,7 +58,67 @@ rex.action({
   end,
 })
 
--- New tab with shell picker
+-- Shared helpers for terminal CWD detection and WSL <-> Windows path conversion.
+local function foreground(ctx)
+  if not (ctx.session_id and ctx.block_id) then return nil end
+  local p = rex.call("com.superlogical.terminal.process", {
+    session_id = ctx.session_id,
+    block_id = ctx.block_id,
+  })
+  return p and p.foreground
+end
+
+local function pane_cwd(ctx)
+  if not (ctx.session_id and ctx.block_id) then return nil end
+  local ok, r = pcall(rex.call, "com.superlogical.terminal.pwd", {
+    session_id = ctx.session_id,
+    block_id = ctx.block_id,
+  })
+  local p = ok and r and r.pwd
+  if p and p ~= "" then
+    -- Strip file://hostname prefix if OSC 7 sent a file URL
+    p = p:gsub("^file://[^/]*", "")
+    if p:match("^/[A-Za-z]:") then p = p:sub(2) end
+    return p
+  end
+  local fg = foreground(ctx)
+  return fg and fg.cwd
+end
+
+-- Convert /mnt/<drive>/... -> <DRIVE>:\... (returns nil for native Linux paths like /home/leo).
+local function to_win_path(dir)
+  if not dir or dir == "" then return nil end
+  if dir:match("^[A-Za-z]:[\\/]") then
+    return dir:gsub("/", "\\")
+  end
+  local drive, rest = dir:match("^/mnt/([A-Za-z])(/.*)$")
+  if drive then
+    return drive:upper() .. ":" .. rest:gsub("/", "\\")
+  end
+  local drive_only = dir:match("^/mnt/([A-Za-z])$")
+  if drive_only then
+    return drive_only:upper() .. ":\\"
+  end
+  return nil
+end
+
+local function shell_options(picked, dir)
+  if picked.id == "wsl" then
+    if dir and (dir:sub(1, 1) == "/" or dir:sub(1, 1) == "~") then
+      return { command = { "wsl.exe", "--cd", dir } }
+    end
+    return { command = picked.cmd, cwd = to_win_path(dir) }
+  end
+  local win_dir = to_win_path(dir)
+  local opts = { command = picked.cmd, cwd = win_dir }
+  if picked.id == "gitbash" and win_dir then
+    -- Keep Git Bash login shell (-l) in cwd instead of jumping to $HOME
+    opts.env = { CHERE_INVOKING = "1" }
+  end
+  return opts
+end
+
+-- New tab with shell picker (follows focused pane's CWD across WSL & Windows shells)
 local SHELLS = {
   { id = "wsl",        title = "󰕈  WSL",                subtitle = "wsl.exe",        icon = "terminal", cmd = { "wsl.exe" } },
   { id = "cmd",        title = "󰆍  Command Prompt",     subtitle = "cmd.exe",        icon = "terminal", cmd = { "cmd.exe" } },
@@ -73,6 +133,7 @@ rex.action({
   keywords = "tab window shell wsl pwsh powershell cmd bash",
   run = function(ctx)
     if not ctx.session_id then return end
+    local dir = pane_cwd(ctx)
     local items = {}
     for _, s in ipairs(SHELLS) do
       table.insert(items, { id = s.id, title = s.title, subtitle = s.subtitle, icon = s.icon })
@@ -102,7 +163,7 @@ rex.action({
       layout = {
         block = {
           flavor = "com.superlogical.terminal.shell",
-          options = { command = picked.cmd },
+          options = shell_options(picked, dir),
         },
       },
     }
@@ -206,32 +267,6 @@ local function first_block(node)
     node = node.split.before
   end
   return node and node.block_id
-end
-
-local function foreground(ctx)
-  if not (ctx.session_id and ctx.block_id) then return nil end
-  local p = rex.call("com.superlogical.terminal.process", {
-    session_id = ctx.session_id,
-    block_id = ctx.block_id,
-  })
-  return p and p.foreground
-end
-
-local function pane_cwd(ctx)
-  if not (ctx.session_id and ctx.block_id) then return nil end
-  local ok, r = pcall(rex.call, "com.superlogical.terminal.pwd", {
-    session_id = ctx.session_id,
-    block_id = ctx.block_id,
-  })
-  local p = ok and r and r.pwd
-  if p and p ~= "" then
-    -- Strip file://hostname prefix if OSC 7 sent a file URL
-    p = p:gsub("^file://[^/]*", "")
-    if p:match("^/[A-Za-z]:") then p = p:sub(2) end
-    return p
-  end
-  local fg = foreground(ctx)
-  return fg and fg.cwd
 end
 
 local function find_scratch(session_id)
