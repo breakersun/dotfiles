@@ -6,7 +6,6 @@ rex.unbind("ctrl+p")          -- pane.go_to
 rex.unbind("ctrl+shift+t")    -- client.tab.new
 rex.unbind("ctrl+shift+]")    -- client.tab.next
 rex.unbind("ctrl+shift+[")    -- client.tab.previous
-rex.unbind("f2")              -- client.tab.rename
 for i = 1, 9 do
   rex.unbind("ctrl+shift+" .. i) -- client.tab.goto
 end
