@@ -365,14 +365,15 @@ rex.action({
   end,
 })
 
--- Tiled pane minimize / restore:
--- Minimize detaches the focused tiled pane (keeping its process running) as long
--- as at least one other pane remains in the tab. Restore re-tiles it beside the
--- focused pane (instant if only 1 is minimized, or via rex.ui.pick if multiple).
+-- Tiled pane minimize / restore (via minimized floating layers):
+-- Minimize floats the focused tiled pane and minimizes its layer so Rex shows
+-- its native minimized-pane indicator (keeps the process running). Restore
+-- re-tiles it beside the focused pane (instant if 1, or rex.ui.pick if >1),
+-- ignoring the dedicated `scratch` layer.
 rex.action({
   name = "pane_minimize",
-  title = "Minimize Pane (detach to background)",
-  keywords = "pane minimize hide detach background",
+  title = "Minimize Pane (native indicator)",
+  keywords = "pane minimize hide float background",
   run = function(ctx)
     if not (ctx.session_id and ctx.block_id) then return end
     local view = rex.call("session.view", { session_id = ctx.session_id })
@@ -380,15 +381,36 @@ rex.action({
       for _, layer in ipairs(w.layers or {}) do
         if layer.kind == "tiled" then
           local blocks = layer.blocks or {}
+          local fallback
+          local found = false
           for _, b in ipairs(blocks) do
             if b.block_id == ctx.block_id then
-              if #blocks <= 1 then return end
-              rex.call("session.detach_block", {
-                session_id = ctx.session_id,
-                block_id = ctx.block_id,
-              })
-              return
+              found = true
+            elseif not fallback then
+              fallback = b.block_id
             end
+          end
+          if found then
+            if #blocks <= 1 then return end
+            local f = rex.call("session.float_block", {
+              session_id = ctx.session_id,
+              block_id = ctx.block_id,
+              bounds = { 0.1, 0.1, 0.8, 0.8 },
+            })
+            if f and f.layer_id then
+              rex.call("session.set_layer_state", {
+                session_id = ctx.session_id,
+                layer_id = f.layer_id,
+                state = "minimized",
+              })
+            end
+            if fallback then
+              rex.call("session.focus_block", {
+                session_id = ctx.session_id,
+                block_id = fallback,
+              })
+            end
+            return
           end
         end
       end
@@ -399,24 +421,30 @@ rex.action({
 rex.action({
   name = "pane_restore",
   title = "Restore Minimized Pane...",
-  keywords = "pane restore unminimize detached background",
+  keywords = "pane restore unminimize floating background",
   run = function(ctx)
     if not (ctx.session_id and ctx.block_id) then return end
-    local r = rex.call("session.list_blocks", { session_id = ctx.session_id })
-    local detached = {}
-    for _, b in ipairs((r and r.blocks) or {}) do
-      if b.placement == "detached" then
-        table.insert(detached, b)
+    local view = rex.call("session.view", { session_id = ctx.session_id })
+    local minimized = {}
+    for _, w in ipairs((view and view.windows) or {}) do
+      for _, layer in ipairs(w.layers or {}) do
+        if layer.kind == "floating" and layer.state == "minimized" then
+          for _, b in ipairs(layer.blocks or {}) do
+            if b.label ~= SCRATCH then
+              table.insert(minimized, b)
+            end
+          end
+        end
       end
     end
-    if #detached == 0 then return end
+    if #minimized == 0 then return end
 
     local target_id
-    if #detached == 1 then
-      target_id = detached[1].block_id
+    if #minimized == 1 then
+      target_id = minimized[1].block_id
     else
       local items = {}
-      for i, b in ipairs(detached) do
+      for i, b in ipairs(minimized) do
         local ok_t, tr = pcall(rex.call, "com.superlogical.terminal.title", {
           session_id = ctx.session_id,
           block_id = b.block_id,
@@ -449,7 +477,6 @@ rex.action({
 
     -- Use dwindle direction relative to focused pane
     local dir = "horizontal"
-    local view = rex.call("session.view", { session_id = ctx.session_id })
     for _, w in ipairs((view and view.windows) or {}) do
       for _, layer in ipairs(w.layers or {}) do
         if layer.kind == "tiled" and layer.layout then
