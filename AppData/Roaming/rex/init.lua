@@ -14,6 +14,7 @@ rex.unbind("ctrl+d")          -- pane.split.right
 rex.unbind("ctrl+shift+d")    -- pane.split.down
 rex.unbind("ctrl+]")          -- pane.focus_next
 rex.unbind("ctrl+shift+m")    -- pane.copy_mode.enter
+rex.unbind("ctrl+shift+enter") -- pane.zoom
 rex.unbind("ctrl+shift+n")    -- session.new
 for _, dir in ipairs({ "left", "down", "up", "right" }) do
   rex.unbind("ctrl+alt+shift+" .. dir) -- pane.move.*
@@ -532,6 +533,7 @@ rex.bind(P .. ">g", "lazygit")                                       -- floating
 rex.bind(P .. ">y", "yazi")                                          -- floating yazi in pane CWD
 rex.bind(P .. ">m", "pane_minimize")                                 -- minimize tiled pane to background
 rex.bind(P .. ">shift+m", "pane_restore")                            -- restore minimized pane
+rex.bind(P .. ">f", "pane.zoom")                                     -- toggle tiled / maximized pane
 -- rex.bind(P .. ">o", "pane.focus_next")                               -- o  select-pane -t :.+
 rex.bind(P .. ">v", "pane.copy_mode.enter")                          -- v  copy-mode
 rex.bind(P .. ">h", "pane.focus", { direction = "left" })
