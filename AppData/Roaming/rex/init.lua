@@ -60,9 +60,9 @@ rex.action({
 -- New tab with shell picker
 local SHELLS = {
   { id = "wsl",        title = "󰕈  WSL",                subtitle = "wsl.exe",        icon = "terminal", cmd = { "wsl.exe" } },
+  { id = "cmd",        title = "󰆍  Command Prompt",     subtitle = "cmd.exe",        icon = "terminal", cmd = { "cmd.exe" } },
   { id = "pwsh",       title = "󰨊  PowerShell 7",       subtitle = "pwsh.exe",       icon = "terminal", cmd = { "pwsh.exe" } },
   { id = "powershell", title = "󰍲  Windows PowerShell", subtitle = "powershell.exe", icon = "terminal", cmd = { "powershell.exe" } },
-  { id = "cmd",        title = "󰆍  Command Prompt",     subtitle = "cmd.exe",        icon = "terminal", cmd = { "cmd.exe" } },
   { id = "gitbash",    title = "󰊢  Git Bash",           subtitle = "bash.exe -l",    icon = "terminal", cmd = { "C:\\Program Files\\Git\\bin\\bash.exe", "-l" } },
 }
 
