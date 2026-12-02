@@ -546,7 +546,7 @@ rex.bind(P .. ">shift+k", "pane.move.up")                            -- swap/mov
 rex.bind(P .. ">shift+l", "pane.move.right")                         -- swap/move pane right
 
 -- Sessions & navigation
-rex.bind("ctrl+,", "pane.go_to")                                     -- Go to Anything (no leader)
+-- rex.bind("ctrl+,", "pane.go_to")                                  -- replaced by tab_picker = super+, in config.ini
 
 -- Session mode: ctrl+b -> s (one-shot, exclusive; Esc / q / ctrl+c to exit)
 rex.mode("session", { exclusive = true })
