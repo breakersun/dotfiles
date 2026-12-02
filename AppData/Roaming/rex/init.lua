@@ -303,6 +303,179 @@ rex.action({
   end,
 })
 
+-- Floating lazygit in the focused pane's directory (WSL or Windows).
+-- Closes automatically when lazygit quits.
+rex.action({
+  name = "lazygit",
+  title = "Lazygit (floating)",
+  keywords = "git lazygit floating popup",
+  args = { cwd = "string?" },
+  run = function(ctx, args)
+    if not ctx.session_id then return end
+    local dir = args.cwd or pane_cwd(ctx)
+    local opts
+    if dir and (dir:sub(1, 1) == "/" or dir:sub(1, 1) == "~") then
+      opts = { command = { "wsl.exe", "--cd", dir, "--", "/home/linuxbrew/.linuxbrew/bin/lazygit" } }
+    else
+      opts = { command = { "lazygit.exe" }, cwd = dir }
+    end
+    return rex.call("session.new_layer", {
+      session_id = ctx.session_id,
+      bounds = { 0.05, 0.05, 0.9, 0.9 },
+      focus = true,
+      layout = {
+        block = {
+          flavor = "com.superlogical.terminal.shell",
+          label = "lazygit",
+          options = opts,
+        },
+      },
+    })
+  end,
+})
+
+-- Floating yazi file manager in the focused pane's directory (WSL or Windows).
+-- Closes automatically when yazi quits.
+rex.action({
+  name = "yazi",
+  title = "Yazi (floating)",
+  keywords = "yazi file manager explorer floating popup",
+  args = { cwd = "string?" },
+  run = function(ctx, args)
+    if not ctx.session_id then return end
+    local dir = args.cwd or pane_cwd(ctx)
+    local opts
+    if dir and (dir:sub(1, 1) == "/" or dir:sub(1, 1) == "~") then
+      opts = { command = { "wsl.exe", "--cd", dir, "--", "/home/linuxbrew/.linuxbrew/bin/yazi" } }
+    else
+      opts = { command = { "yazi.exe" }, cwd = dir }
+    end
+    return rex.call("session.new_layer", {
+      session_id = ctx.session_id,
+      bounds = { 0.05, 0.05, 0.9, 0.9 },
+      focus = true,
+      layout = {
+        block = {
+          flavor = "com.superlogical.terminal.shell",
+          label = "yazi",
+          options = opts,
+        },
+      },
+    })
+  end,
+})
+
+-- Tiled pane minimize / restore:
+-- Minimize detaches the focused tiled pane (keeping its process running) as long
+-- as at least one other pane remains in the tab. Restore re-tiles it beside the
+-- focused pane (instant if only 1 is minimized, or via rex.ui.pick if multiple).
+rex.action({
+  name = "pane_minimize",
+  title = "Minimize Pane (detach to background)",
+  keywords = "pane minimize hide detach background",
+  run = function(ctx)
+    if not (ctx.session_id and ctx.block_id) then return end
+    local view = rex.call("session.view", { session_id = ctx.session_id })
+    for _, w in ipairs((view and view.windows) or {}) do
+      for _, layer in ipairs(w.layers or {}) do
+        if layer.kind == "tiled" then
+          local blocks = layer.blocks or {}
+          for _, b in ipairs(blocks) do
+            if b.block_id == ctx.block_id then
+              if #blocks <= 1 then return end
+              rex.call("session.detach_block", {
+                session_id = ctx.session_id,
+                block_id = ctx.block_id,
+              })
+              return
+            end
+          end
+        end
+      end
+    end
+  end,
+})
+
+rex.action({
+  name = "pane_restore",
+  title = "Restore Minimized Pane...",
+  keywords = "pane restore unminimize detached background",
+  run = function(ctx)
+    if not (ctx.session_id and ctx.block_id) then return end
+    local r = rex.call("session.list_blocks", { session_id = ctx.session_id })
+    local detached = {}
+    for _, b in ipairs((r and r.blocks) or {}) do
+      if b.placement == "detached" then
+        table.insert(detached, b)
+      end
+    end
+    if #detached == 0 then return end
+
+    local target_id
+    if #detached == 1 then
+      target_id = detached[1].block_id
+    else
+      local items = {}
+      for i, b in ipairs(detached) do
+        local ok_t, tr = pcall(rex.call, "com.superlogical.terminal.title", {
+          session_id = ctx.session_id,
+          block_id = b.block_id,
+        })
+        local ok_p, pr = pcall(rex.call, "com.superlogical.terminal.pwd", {
+          session_id = ctx.session_id,
+          block_id = b.block_id,
+        })
+        local title = (b.label and b.label ~= "" and b.label)
+          or (ok_t and tr and tr.title and tr.title ~= "" and tr.title)
+          or ("Pane " .. i)
+        local sub = ok_p and pr and pr.pwd
+        if sub then sub = sub:gsub("^file://[^/]*", "") end
+        table.insert(items, {
+          id = b.block_id,
+          title = title,
+          subtitle = sub,
+          icon = "terminal",
+        })
+      end
+      local choice = rex.ui.pick({
+        title = "Restore Minimized Pane",
+        placeholder = "Filter pane...",
+        confirm = "Restore",
+        items = items,
+      })
+      if type(choice) ~= "string" then return end
+      target_id = choice
+    end
+
+    -- Use dwindle direction relative to focused pane
+    local dir = "horizontal"
+    local view = rex.call("session.view", { session_id = ctx.session_id })
+    for _, w in ipairs((view and view.windows) or {}) do
+      for _, layer in ipairs(w.layers or {}) do
+        if layer.kind == "tiled" and layer.layout then
+          local pdir = parent_split_dir(layer.layout, ctx.block_id, nil)
+          if pdir then
+            dir = (pdir == "horizontal") and "vertical" or "horizontal"
+            break
+          end
+        end
+      end
+    end
+
+    rex.call("session.move_block", {
+      session_id = ctx.session_id,
+      block_id = target_id,
+      anchor_block_id = ctx.block_id,
+      direction = dir,
+      side = "after",
+    })
+    rex.call("session.focus_block", {
+      session_id = ctx.session_id,
+      block_id = target_id,
+    })
+  end,
+})
+
 -- ============================================================================
 -- Prefix (ctrl+b) bindings
 -- ============================================================================
@@ -328,6 +501,10 @@ rex.bind(P .. ">0", "client.tab.goto", { index = 10 })               -- 0 -> tab
 -- Panes
 rex.bind(P .. ">enter", "pane_split_auto")                           -- dwindle auto-split (right/down)
 rex.bind("ctrl+/", "scratch")                                        -- toggle floating scratch shell (no leader)
+rex.bind(P .. ">g", "lazygit")                                       -- floating lazygit in pane CWD
+rex.bind(P .. ">y", "yazi")                                          -- floating yazi in pane CWD
+rex.bind(P .. ">m", "pane_minimize")                                 -- minimize tiled pane to background
+rex.bind(P .. ">shift+m", "pane_restore")                            -- restore minimized pane
 -- rex.bind(P .. ">o", "pane.focus_next")                               -- o  select-pane -t :.+
 rex.bind(P .. ">v", "pane.copy_mode.enter")                          -- v  copy-mode
 rex.bind(P .. ">h", "pane.focus", { direction = "left" })
