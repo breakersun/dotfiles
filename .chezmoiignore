@@ -71,3 +71,12 @@ display_switch.exe
 .pi/agent/missions/
 .secrets.env
 .gitconfig.local
+
+# WSL-only files (skip on non-WSL Linux, Windows, macOS)
+{{- if eq .chezmoi.os "linux" }}
+{{-   if not (.chezmoi.kernel.osrelease | lower | contains "microsoft") }}
+.asoundrc
+{{-   end }}
+{{- else }}
+.asoundrc
+{{- end }}
