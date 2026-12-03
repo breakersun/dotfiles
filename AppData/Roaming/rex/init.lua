@@ -692,6 +692,7 @@ rex.bind(P .. ">0", "client.tab.goto", { index = 10 })               -- 0 -> tab
 
 -- Panes
 rex.bind(P .. ">enter", "pane_split_auto")                           -- dwindle auto-split (right/down)
+rex.bind(P .. ">x", "pane.close")                                    -- close current pane
 rex.bind("ctrl+/", "scratch")                                        -- toggle floating scratch shell (no leader)
 rex.bind(P .. ">g", "lazygit")                                       -- floating lazygit in pane CWD
 rex.bind(P .. ">y", "yazi")                                          -- floating yazi in pane CWD
