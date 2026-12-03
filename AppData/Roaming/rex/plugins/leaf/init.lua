@@ -85,11 +85,9 @@ function M.setup(opts)
   local wsl_bin = opts.wsl_bin or "/home/linuxbrew/.linuxbrew/bin/leaf"
   local wsl_path = opts.wsl_path or DEFAULT_WSL_PATH
 
-  local function exec_argv(...)
-    local out = { wsl_exe, "--", "env", "PATH=" .. wsl_path, wsl_bin }
-    for _, part in ipairs({ ... }) do out[#out + 1] = part end
-    return out
-  end
+  -- All local WSL invocations run inside a Rex ConPTY pane/layer rather than
+  -- `rex.exec`, because spawning `wsl.exe` outside a ConPTY on Windows 11
+  -- triggers Windows Terminal to pop up as the default console host.
 
   local function wsl_pane_argv(wsl_dir, ...)
     local out = { wsl_exe }
@@ -168,92 +166,6 @@ function M.setup(opts)
     if err ~= nil then error("leaf: couldn't open the picker: " .. tostring(err), 0) end
   end
 
-  -- Asking in Rex's palette -------------------------------------------------
-
-  local FALL_BACK = { unsupported = true, failed = true }
-
-  local function can_ask()
-    return type(rex.ui) == "table" and type(rex.ui.pick) == "function"
-  end
-
-  local function ask(spec)
-    if not can_ask() then return nil, "fallback" end
-    local answer, reason, detail = rex.ui.pick(spec)
-    if answer ~= nil then return answer end
-    if FALL_BACK[reason] then
-      if detail ~= nil then rex.log("warn", "leaf: palette prompt failed: " .. tostring(detail)) end
-      return nil, "fallback"
-    end
-    if reason == "busy" then
-      error("leaf: Rex is already asking something else. Answer or close that, then try again.", 0)
-    end
-    return nil, reason
-  end
-
-  local function leaf_json(...)
-    local result = rex.exec(exec_argv(...), { timeout = 15 })
-    if result == nil then return nil, "leaf didn't start" end
-    if not result.ok then
-      local why = (result.stderr or ""):gsub("^%s+", ""):gsub("%s+$", "")
-      return nil, why ~= "" and why or "leaf exited with an error"
-    end
-    local ok, value = pcall(rex.json.decode, result.stdout or "")
-    if not ok or type(value) ~= "table" then
-      return nil, "leaf printed something that isn't a list (" .. tostring(value) .. ")"
-    end
-    return value
-  end
-
-  local function ask_from(command, spec)
-    if not can_ask() then return nil, "fallback" end
-    local items, err = leaf_json(command, "--list")
-    if items == nil then
-      rex.log("warn", "leaf: couldn't list " .. command .. ": " .. tostring(err))
-      return nil, "fallback"
-    end
-    spec.items = items
-    return ask(spec)
-  end
-
-  local function pick_document(dir)
-    if not can_ask() then return nil, "fallback" end
-    local listing, err = leaf_json("open", "--list", dir, "--recent")
-    if listing == nil then
-      rex.log("warn", "leaf: couldn't list " .. tostring(dir) .. ": " .. tostring(err))
-      return nil, "fallback"
-    end
-    local title = listing.title
-    while true do
-      if listing.kind == "document" then return listing.target end
-      local answer, reason = ask{
-        title = title,
-        placeholder = "Filter, or type a path or a link",
-        items = listing.items,
-        allow_other = true,
-      }
-      if answer == nil then return nil, reason end
-      local next_path
-      if type(answer) == "table" then
-        local text = (answer.text or ""):match("^%s*(.-)%s*$")
-        if text:match("^[Hh][Tt][Tt][Pp][Ss]?://") then return text end
-        if text == "" then return nil, "cancelled" end
-        local converted = to_wsl_path(text) or text
-        local first = converted:sub(1, 1)
-        next_path = (first == "/" or first == "~") and converted or (listing.dir .. "/" .. converted)
-      elseif answer:sub(1, 4) == "dir:" then
-        next_path = answer:sub(5)
-      else
-        return (answer:gsub("^open:", ""))
-      end
-      local next_listing, next_err = leaf_json("open", "--list", next_path)
-      if next_listing == nil then
-        title = tostring(next_err):gsub("^leaf: ", "")
-      else
-        listing, title = next_listing, next_listing.title
-      end
-    end
-  end
-
   -- Readers -----------------------------------------------------------------
 
   local function reader_in(block_id, diffs)
@@ -312,16 +224,10 @@ function M.setup(opts)
     run = function(ctx, args)
       local target = (args and args.target) or ""
       if target == "" then
-        if ctx.server == nil then
-          local picked, reason = pick_document(wsl_cwd(ctx) or "~")
-          if picked == nil and reason ~= "fallback" then return end
-          target = picked or ""
-        end
-        if target == "" then
-          place(ctx, "leaf", "open")
-          return
-        end
-      elseif ctx.server == nil then
+        place(ctx, "leaf", "open")
+        return
+      end
+      if ctx.server == nil then
         target = to_wsl_path(target) or target
       end
       place(ctx, target:match("([^/]+)$") or "leaf", "open", target)
@@ -429,18 +335,6 @@ function M.setup(opts)
     keywords = "leaf agent claude codex opencode gemini grok pi cursor default send ask picker",
     run = function(ctx)
       if ctx.server == nil then
-        local picked, reason = ask_from("agents", {
-          title = "Send questions to",
-          placeholder = "Search installed agents",
-        })
-        if picked ~= nil then
-          local result = rex.exec(exec_argv("agents", "--set", picked), { timeout = 10 })
-          if result == nil or not result.ok then
-            error("leaf: couldn't save the agent (" .. tostring(result and result.stderr) .. ").", 0)
-          end
-          return
-        end
-        if reason ~= "fallback" then return end
         popover(ctx, "Agent", wsl_pane_argv(wsl_cwd(ctx), "agents"), nil)
       else
         popover(ctx, "Agent", remote_pane_argv("agents"), raw_cwd(ctx))
@@ -456,18 +350,6 @@ function M.setup(opts)
     keywords = "leaf reader font typeface typography terminal",
     run = function(ctx)
       if ctx.server == nil then
-        local picked, reason = ask_from("font", {
-          title = "Reader font",
-          placeholder = "Search installed fonts",
-        })
-        if picked ~= nil then
-          local result = rex.exec(exec_argv("font", "select", picked), { timeout = 15 })
-          if result == nil or not result.ok then
-            error((result and result.stderr) or "leaf: couldn't save the reader font", 0)
-          end
-          return
-        end
-        if reason ~= "fallback" then return end
         popover(ctx, "Reader font", wsl_pane_argv(wsl_cwd(ctx), "font", "--pick"), nil)
       else
         popover(ctx, "Reader font", remote_pane_argv("font", "--pick"), raw_cwd(ctx))
@@ -535,12 +417,6 @@ function M.setup(opts)
       local reader = find_reader(ctx)
       if reader == nil then error(NO_READER, 0) end
       if ctx.server == nil then
-        local picked, reason = ask_from("voices", {
-          title = "Read aloud in",
-          placeholder = "Search by name, language or gender",
-        })
-        if picked ~= nil then tell(reader, "voice " .. picked) return end
-        if reason ~= "fallback" then return end
         popover(ctx, "Voice", wsl_pane_argv(wsl_cwd(ctx), "voices", "--reader", reader.block_id), nil)
       else
         popover(ctx, "Voice", remote_pane_argv("voices", "--reader", reader.block_id), raw_cwd(ctx))
@@ -556,10 +432,11 @@ function M.setup(opts)
     description = "Switch Leaf between dithered and classic look.",
     category = "Leaf",
     keywords = "leaf dither ui look style classic toggle appearance theme",
-    run = function()
-      local _, err = rex.exec.start(exec_argv("ui", "toggle"), { detach = true })
-      if err ~= nil then
-        error("leaf: couldn't switch the look (" .. tostring(err) .. "). It is unchanged.", 0)
+    run = function(ctx)
+      if ctx.server == nil then
+        popover(ctx, "Leaf UI", wsl_pane_argv(wsl_cwd(ctx), "ui", "toggle"), nil)
+      else
+        popover(ctx, "Leaf UI", remote_pane_argv("ui", "toggle"), raw_cwd(ctx))
       end
     end,
   }
