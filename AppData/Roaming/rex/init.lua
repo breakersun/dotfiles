@@ -538,6 +538,126 @@ rex.action({
   end,
 })
 
+-- Agent Quick-Open Palette (ctrl+b -> a):
+-- Pick an installed coding agent, choose where to open it (split / tab / float),
+-- and launch it in a WSL login shell in the focused pane's CWD.
+local AGENTS = {
+  { id = "agy",      name = "Antigravity", title = "󰚩  Antigravity", subtitle = "agy --dangerously-skip-permissions",    cmd = "agy --dangerously-skip-permissions" },
+  { id = "claude",   name = "Claude Code", title = "󰧑  Claude Code", subtitle = "claude --dangerously-skip-permissions", cmd = "claude --dangerously-skip-permissions" },
+  { id = "codex",    name = "Codex",       title = "󰘦  Codex",       subtitle = "codex --yolo",                          cmd = "codex --yolo" },
+  { id = "pi",       name = "Pi",          title = "󰏿  Pi",          subtitle = "pi --approve",                          cmd = "pi --approve" },
+  { id = "opencode", name = "OpenCode",    title = "󰆍  OpenCode",    subtitle = "opencode --auto",                       cmd = "opencode --auto" },
+  { id = "copilot",  name = "Copilot",     title = "  Copilot",     subtitle = "copilot --yolo",                        cmd = "copilot --yolo" },
+  { id = "gemini",   name = "Gemini CLI",  title = "󰫢  Gemini CLI",  subtitle = "gemini --yolo --skip-trust",            cmd = "gemini --yolo --skip-trust" },
+}
+
+rex.action({
+  name = "agent_palette",
+  title = "Launch Agent...",
+  keywords = "agent ai claude codex agy pi opencode copilot gemini launch",
+  run = function(ctx)
+    if not ctx.session_id then return end
+    local dir = pane_cwd(ctx)
+
+    local agent_items = {}
+    for _, a in ipairs(AGENTS) do
+      table.insert(agent_items, { id = a.id, title = a.title, subtitle = a.subtitle, icon = "terminal" })
+    end
+    local agent_id = rex.ui.pick({
+      title = "Launch Agent",
+      placeholder = "Filter agent...",
+      confirm = "Select",
+      items = agent_items,
+    })
+    if type(agent_id) ~= "string" then return end
+
+    local picked
+    for _, a in ipairs(AGENTS) do
+      if a.id == agent_id then picked = a; break end
+    end
+    if not picked then return end
+
+    local where = rex.ui.pick({
+      title = "Open " .. picked.name .. " in...",
+      placeholder = "Enter for split, or pick tab / float",
+      confirm = "Open",
+      items = {
+        { id = "split", title = "Split pane",     subtitle = "dwindle auto-split beside current pane" },
+        { id = "tab",   title = "New tab",        subtitle = "dedicated tab in current session" },
+        { id = "float", title = "Floating popup", subtitle = "90% centered floating layer" },
+      },
+    })
+    if type(where) ~= "string" then return end
+
+    local opts = shell_options({ id = "wsl", cmd = { "wsl.exe" } }, dir)
+    -- Leading space keeps the launch command out of shell history
+    opts.initial_input = " " .. picked.cmd .. "\n"
+
+    if where == "tab" then
+      rex.call("session.new_window", {
+        session_id = ctx.session_id,
+        window_label = picked.name,
+        focus = true,
+        layout = {
+          block = {
+            flavor = "com.superlogical.terminal.shell",
+            label = picked.id,
+            options = opts,
+          },
+        },
+      })
+      rex.client.queue("client.tab.goto", { index = -1 })
+    elseif where == "float" then
+      rex.call("session.new_layer", {
+        session_id = ctx.session_id,
+        bounds = { 0.05, 0.05, 0.9, 0.9 },
+        focus = true,
+        layout = {
+          block = {
+            flavor = "com.superlogical.terminal.shell",
+            label = picked.id,
+            options = opts,
+          },
+        },
+      })
+    else
+      if not ctx.block_id then return end
+      local dir_split = "horizontal"
+      local view = rex.call("session.view", { session_id = ctx.session_id })
+      for _, w in ipairs((view and view.windows) or {}) do
+        for _, layer in ipairs(w.layers or {}) do
+          if layer.kind == "tiled" and layer.layout then
+            local pdir = parent_split_dir(layer.layout, ctx.block_id, nil)
+            if pdir then
+              dir_split = (pdir == "horizontal") and "vertical" or "horizontal"
+              break
+            end
+          end
+        end
+      end
+      local b = rex.call("session.new_block", {
+        session_id = ctx.session_id,
+        flavor = "com.superlogical.terminal.shell",
+        label = picked.id,
+        options = opts,
+      })
+      if b and b.block_id then
+        rex.call("session.move_block", {
+          session_id = ctx.session_id,
+          block_id = b.block_id,
+          anchor_block_id = ctx.block_id,
+          direction = dir_split,
+          side = "after",
+        })
+        rex.call("session.focus_block", {
+          session_id = ctx.session_id,
+          block_id = b.block_id,
+        })
+      end
+    end
+  end,
+})
+
 -- ============================================================================
 -- Prefix (ctrl+b) bindings
 -- ============================================================================
@@ -565,6 +685,7 @@ rex.bind(P .. ">enter", "pane_split_auto")                           -- dwindle 
 rex.bind("ctrl+/", "scratch")                                        -- toggle floating scratch shell (no leader)
 rex.bind(P .. ">g", "lazygit")                                       -- floating lazygit in pane CWD
 rex.bind(P .. ">y", "yazi")                                          -- floating yazi in pane CWD
+rex.bind(P .. ">a", "agent_palette")                                 -- agent quick-open palette
 rex.bind(P .. ">m", "pane_minimize")                                 -- minimize tiled pane to background
 rex.bind(P .. ">shift+m", "pane_restore")                            -- restore minimized pane
 rex.bind(P .. ">f", "pane.zoom")                                     -- toggle tiled / maximized pane
