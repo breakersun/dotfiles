@@ -53,6 +53,12 @@
       "oauth": {
         "scope": "setup:read"
       }
+    },
+    "atuin": {
+      "command": "/home/leo/.atuin/bin/atuin",
+      "args": [
+        "mcp"
+      ]
     }
   }
 }

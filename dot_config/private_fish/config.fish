@@ -15,3 +15,7 @@ zoxide init fish | source
 
 # Added by Antigravity CLI installer
 set -gx PATH "/home/leo/.local/bin" $PATH
+
+if status is-interactive
+    atuin init fish | source
+end

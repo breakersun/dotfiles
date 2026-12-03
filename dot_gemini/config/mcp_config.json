@@ -1,14 +1,5 @@
 {
   "mcpServers": {
-    "2nd-brain": {
-      "args": [
-        "-y",
-        "mcp-remote",
-        "https://brain.888521.top/mcp"
-      ],
-      "command": "npx",
-      "disabled": false
-    },
     "firecrawl": {
       "args": [
         "-y",

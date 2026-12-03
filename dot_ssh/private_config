@@ -97,10 +97,15 @@ Host 10.84.4.80
     Port 22
     IdentityFile ~/.ssh/id_rsa_qizhi
 
-Host lab-ubuntu
-    HostName 192.168.31.93
-    User ad01
+Host 10.84.130.212
+    HostName 10.0.1.115
+    User "403283/10.84.130.212/tonly-212"
+    IdentityFile ~/.ssh/id_rsa_qizhi
     Port 22
+
+Host lab-ubuntu
+    HostName 192.168.31.92
+    User ad01
     IdentityFile ~/.ssh/id_rsa_qizhi
 
 # 2026-10-05 域名 frp.888521.xyz 已 flip 到腾讯云，改回直连天翼云 IP
@@ -118,3 +123,9 @@ Host tencent-gmail omnigent
     IdentitiesOnly yes
     # Clash TUN RSTs the sntrup761 KEX reply (same as workhorse/mc2) — drop PQ KEX until Clash DIRECT rule covers this IP
     KexAlgorithms -sntrup761x25519-sha512@openssh.com
+
+Host hiwonder
+    HostName 192.168.128.51
+    User hiwonder
+    Port 22
+    IdentityFile ~/.ssh/id_ed25519

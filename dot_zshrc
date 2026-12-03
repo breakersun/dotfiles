@@ -1,0 +1,38 @@
+
+# OpenClaw Completion
+source <(openclaw completion --shell zsh)
+export PATH="$HOME/.local/bin:$PATH"
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/leo/.local/bin:$PATH"
+
+# gemini-api-cli
+case ":$PATH:" in
+  *":$HOME/.local/share/gemini-api-cli:"*) ;;
+  *) export PATH="$HOME/.local/share/gemini-api-cli:$PATH" ;;
+esac
+
+# >>> peekme >>>
+# Opens Claude Code, Codex, GitHub Copilot CLI and Kiro CLI with peekme when you type `claude`, `codex`, `copilot` or `kiro-cli`. Remove with: peekme uninstall
+function claude {
+  if [ -x "$HOME/.local/share/peekme/bin/claude" ]; then "$HOME/.local/share/peekme/bin/claude" "$@"; else command claude "$@"; fi
+}
+function codex {
+  if [ -x "$HOME/.local/share/peekme/bin/codex" ]; then "$HOME/.local/share/peekme/bin/codex" "$@"; else command codex "$@"; fi
+}
+function copilot {
+  if [ -x "$HOME/.local/share/peekme/bin/copilot" ]; then "$HOME/.local/share/peekme/bin/copilot" "$@"; else command copilot "$@"; fi
+}
+function kiro-cli {
+  if [ -x "$HOME/.local/share/peekme/bin/kiro-cli" ]; then "$HOME/.local/share/peekme/bin/kiro-cli" "$@"; else command kiro-cli "$@"; fi
+}
+case ":$PATH:" in
+  *":$HOME/.local/share/peekme/bin:"*) ;;
+  *) export PATH="$HOME/.local/share/peekme/bin:$PATH" ;;
+esac
+# <<< peekme <<<
+
+. "$HOME/.atuin/bin/env"
+
+eval "$(atuin init zsh)"
