@@ -292,14 +292,24 @@ rex.action({
     if not sid then return end
     local layer, block, window = find_scratch(sid)
     if not layer then
-      scratch_return[sid] = ctx.block_id
       local dir = pane_cwd(ctx)
-      local opts
-      if dir and (dir:sub(1, 1) == "/" or dir:sub(1, 1) == "~") then
-        opts = { command = { "wsl.exe", "--cd", dir } }
-      else
-        opts = { command = { "wsl.exe" }, cwd = dir }
+      local items = {}
+      for _, s in ipairs(SHELLS) do
+        table.insert(items, { id = s.id, title = s.title, subtitle = s.subtitle, icon = s.icon })
       end
+      local choice = rex.ui.pick({
+        title = "Scratch Terminal - Choose Shell",
+        placeholder = "Filter shell...",
+        confirm = "Open",
+        items = items,
+      })
+      if type(choice) ~= "string" then return end
+      local picked
+      for _, s in ipairs(SHELLS) do
+        if s.id == choice then picked = s; break end
+      end
+      if not picked then return end
+      scratch_return[sid] = ctx.block_id
       return rex.call("session.new_layer", {
         session_id = sid,
         bounds = { 0.1, 0.1, 0.8, 0.8 },
@@ -308,7 +318,7 @@ rex.action({
           block = {
             flavor = "com.superlogical.terminal.shell",
             label = SCRATCH,
-            options = opts,
+            options = shell_options(picked, dir),
           },
         },
       })
