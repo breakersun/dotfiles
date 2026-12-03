@@ -724,3 +724,11 @@ rex.bind("session/[", "session.previous")                            -- previous
 rex.bind("session/]", "session.next")                                -- next session
 rex.bind("session/q", "client.mode.exit")                            -- cancel
 rex.bind("session/ctrl+c", "client.mode.exit")                       -- cancel
+
+-- ============================================================================
+-- Leaf (WSL bridge)
+-- ============================================================================
+dofile((os.getenv("APPDATA") or "C:\\Users\\leosu\\AppData\\Roaming") .. "\\rex\\plugins\\leaf\\init.lua").setup({
+  wsl_bin = "/home/linuxbrew/.linuxbrew/bin/leaf",
+  wsl_path = "/home/leo/.local/bin:/home/linuxbrew/.linuxbrew/bin:/home/leo/.cargo/bin:/usr/local/bin:/usr/bin:/bin",
+})
