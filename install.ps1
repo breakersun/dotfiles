@@ -66,6 +66,7 @@ param (
         'trzsz'
         'kanata'
         'komorebi'
+        'my-utils/komoswitch'
     )
 )
 
