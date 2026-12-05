@@ -126,6 +126,23 @@ local SHELLS = {
   { id = "gitbash",    title = "󰊢  Git Bash",           subtitle = "bash.exe -l",    icon = "terminal", cmd = { "C:\\Program Files\\Git\\bin\\bash.exe", "-l" } },
 }
 
+-- Helper: build native Linux options for remote Rex hosts (e.g. wsl, tencent-cloud).
+local REMOTE_TOOL_PATH = "/home/linuxbrew/.linuxbrew/bin:/home/leo/.local/bin:/home/leo/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
+
+local function remote_shell_options(dir)
+  local opts = {}
+  if dir and dir ~= "" then opts.cwd = dir end
+  return opts
+end
+
+local function remote_tool_options(bin, dir)
+  local opts = {
+    command = { "bash", "-lc", 'export PATH="' .. REMOTE_TOOL_PATH .. ':$PATH"; exec ' .. bin },
+  }
+  if dir and dir ~= "" then opts.cwd = dir end
+  return opts
+end
+
 rex.action({
   name = "new_tab_shell",
   title = "New Tab (choose shell)...",
@@ -133,22 +150,28 @@ rex.action({
   run = function(ctx)
     if not ctx.session_id then return end
     local dir = pane_cwd(ctx)
-    local items = {}
-    for _, s in ipairs(SHELLS) do
-      table.insert(items, { id = s.id, title = s.title, subtitle = s.subtitle, icon = s.icon })
+    local opts
+    if ctx.server ~= nil then
+      opts = remote_shell_options(dir)
+    else
+      local items = {}
+      for _, s in ipairs(SHELLS) do
+        table.insert(items, { id = s.id, title = s.title, subtitle = s.subtitle, icon = s.icon })
+      end
+      local choice = rex.ui.pick({
+        title = "New Tab - Choose Shell",
+        placeholder = "Filter shell...",
+        confirm = "Open",
+        items = items,
+      })
+      if type(choice) ~= "string" then return end
+      local picked
+      for _, s in ipairs(SHELLS) do
+        if s.id == choice then picked = s; break end
+      end
+      if not picked then return end
+      opts = shell_options(picked, dir)
     end
-    local choice = rex.ui.pick({
-      title = "New Tab - Choose Shell",
-      placeholder = "Filter shell...",
-      confirm = "Open",
-      items = items,
-    })
-    if type(choice) ~= "string" then return end
-    local picked
-    for _, s in ipairs(SHELLS) do
-      if s.id == choice then picked = s; break end
-    end
-    if not picked then return end
     local name = rex.ui.input({
       title = "New Tab Name",
       placeholder = "Tab name (empty for default)",
@@ -162,7 +185,7 @@ rex.action({
       layout = {
         block = {
           flavor = "com.superlogical.terminal.shell",
-          options = shell_options(picked, dir),
+          options = opts,
         },
       },
     }
@@ -227,7 +250,7 @@ rex.action({
   name = "session_new_named",
   title = "New Session (named)...",
   keywords = "session new create name",
-  run = function()
+  run = function(ctx)
     local name = rex.ui.input({
       title = "New Session",
       placeholder = "Session name (empty for auto-name)",
@@ -235,13 +258,14 @@ rex.action({
     })
     if name == nil then return end
     name = name:match("^%s*(.-)%s*$")
+    local opts = (ctx and ctx.server ~= nil) and {} or { command = { "wsl.exe" } }
     local req = {
       initial_windows = {
         {
           layout = {
             block = {
               flavor = "com.superlogical.terminal.shell",
-              options = { command = { "wsl.exe" } },
+              options = opts,
             },
           },
         },
@@ -293,22 +317,28 @@ rex.action({
     local layer, block, window = find_scratch(sid)
     if not layer then
       local dir = pane_cwd(ctx)
-      local items = {}
-      for _, s in ipairs(SHELLS) do
-        table.insert(items, { id = s.id, title = s.title, subtitle = s.subtitle, icon = s.icon })
+      local opts
+      if ctx.server ~= nil then
+        opts = remote_shell_options(dir)
+      else
+        local items = {}
+        for _, s in ipairs(SHELLS) do
+          table.insert(items, { id = s.id, title = s.title, subtitle = s.subtitle, icon = s.icon })
+        end
+        local choice = rex.ui.pick({
+          title = "Scratch Terminal - Choose Shell",
+          placeholder = "Filter shell...",
+          confirm = "Open",
+          items = items,
+        })
+        if type(choice) ~= "string" then return end
+        local picked
+        for _, s in ipairs(SHELLS) do
+          if s.id == choice then picked = s; break end
+        end
+        if not picked then return end
+        opts = shell_options(picked, dir)
       end
-      local choice = rex.ui.pick({
-        title = "Scratch Terminal - Choose Shell",
-        placeholder = "Filter shell...",
-        confirm = "Open",
-        items = items,
-      })
-      if type(choice) ~= "string" then return end
-      local picked
-      for _, s in ipairs(SHELLS) do
-        if s.id == choice then picked = s; break end
-      end
-      if not picked then return end
       scratch_return[sid] = ctx.block_id
       return rex.call("session.new_layer", {
         session_id = sid,
@@ -318,7 +348,7 @@ rex.action({
           block = {
             flavor = "com.superlogical.terminal.shell",
             label = SCRATCH,
-            options = shell_options(picked, dir),
+            options = opts,
           },
         },
       })
@@ -359,7 +389,9 @@ rex.action({
     if not ctx.session_id then return end
     local dir = args.cwd or pane_cwd(ctx)
     local opts
-    if dir and (dir:sub(1, 1) == "/" or dir:sub(1, 1) == "~") then
+    if ctx.server ~= nil then
+      opts = remote_tool_options("lazygit", dir)
+    elseif dir and (dir:sub(1, 1) == "/" or dir:sub(1, 1) == "~") then
       opts = { command = { "wsl.exe", "--cd", dir, "--", "/home/linuxbrew/.linuxbrew/bin/lazygit" } }
     else
       opts = { command = { "lazygit.exe" }, cwd = dir }
@@ -390,7 +422,9 @@ rex.action({
     if not ctx.session_id then return end
     local dir = args.cwd or pane_cwd(ctx)
     local opts
-    if dir and (dir:sub(1, 1) == "/" or dir:sub(1, 1) == "~") then
+    if ctx.server ~= nil then
+      opts = remote_tool_options("yazi", dir)
+    elseif dir and (dir:sub(1, 1) == "/" or dir:sub(1, 1) == "~") then
       opts = { command = { "wsl.exe", "--cd", dir, "--", "/home/linuxbrew/.linuxbrew/bin/yazi" } }
     else
       opts = { command = { "yazi.exe" }, cwd = dir }
@@ -599,7 +633,12 @@ rex.action({
     })
     if type(where) ~= "string" then return end
 
-    local opts = shell_options({ id = "wsl", cmd = { "wsl.exe" } }, dir)
+    local opts
+    if ctx.server ~= nil then
+      opts = remote_shell_options(dir)
+    else
+      opts = shell_options({ id = "wsl", cmd = { "wsl.exe" } }, dir)
+    end
     -- Leading space keeps the launch command out of shell history
     opts.initial_input = " " .. picked.cmd .. "\n"
 
