@@ -14,3 +14,6 @@ processors=4
 [experimental]
 autoMemoryReclaim=gradual  # gradual  | dropcache | disabled
 bestEffortDnsParsing=true
+
+[general]
+instanceIdleTimeout=-1

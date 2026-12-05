@@ -22,3 +22,27 @@ case ":$PATH:" in
 esac
 
 . "$HOME/.atuin/bin/env"
+
+# Rex terminals start from systemd, not wsl.exe: get the Windows PATH and
+# WSL_DISTRO_NAME from wsl.exe, cached once per WSL start.
+if [ -z "${WSL_DISTRO_NAME:-}" ] && command -v wslpath >/dev/null 2>&1; then
+    _wsl_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    _wsl_cache="$_wsl_dir/wsl-env"
+    if [ ! -s "$_wsl_cache" ] && [ -w "$_wsl_dir" ]; then
+        _wsl_distro=$(wslpath -w / 2>/dev/null | cut -d'\' -f4)
+        timeout 5 "$(wslpath -u 'C:\Windows\System32\wsl.exe' 2>/dev/null)" -d "$_wsl_distro" \
+            --exec printenv WSL_DISTRO_NAME PATH </dev/null >"$_wsl_cache.$$" 2>/dev/null &&
+            mv "$_wsl_cache.$$" "$_wsl_cache"
+        rm -f "$_wsl_cache.$$"
+    fi
+    if [ -s "$_wsl_cache" ]; then
+        WSL_DISTRO_NAME=$(sed -n 1p "$_wsl_cache")
+        export WSL_DISTRO_NAME
+        # Append only the folders this PATH doesn't already have.
+        _wsl_add=$(sed -n 2p "$_wsl_cache" | tr ':' '\n' | while IFS= read -r _d; do
+            case ":$PATH:" in *":$_d:"*) ;; *) printf ':%s' "$_d" ;; esac
+        done)
+        PATH="$PATH$_wsl_add"
+    fi
+    unset _wsl_dir _wsl_cache _wsl_distro _wsl_add
+fi
