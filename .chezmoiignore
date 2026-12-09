@@ -67,6 +67,7 @@ display_switch.exe
   !.ssh/config
   .tmux.conf
   .config/systemd/
+  .config/rex/
 {{ end }}
 .pi/agent/missions/
 .secrets.env

@@ -736,6 +736,7 @@ rex.bind("ctrl+/", "scratch")                                        -- toggle f
 rex.bind(P .. ">g", "lazygit")                                       -- floating lazygit in pane CWD
 rex.bind(P .. ">y", "yazi")                                          -- floating yazi in pane CWD
 rex.bind(P .. ">a", "agent_palette")                                 -- agent quick-open palette
+rex.bind(P .. ">d", "axel_diff")                                     -- Axel diff pane for current thread
 rex.bind(P .. ">m", "pane_minimize")                                 -- minimize tiled pane to background
 rex.bind(P .. ">shift+m", "pane_restore")                            -- restore minimized pane
 rex.bind(P .. ">f", "pane.zoom")                                     -- toggle tiled / maximized pane
@@ -764,6 +765,64 @@ rex.bind("session/[", "session.previous")                            -- previous
 rex.bind("session/]", "session.next")                                -- next session
 rex.bind("session/q", "client.mode.exit")                            -- cancel
 rex.bind("session/ctrl+c", "client.mode.exit")                       -- cancel
+
+-- ============================================================================
+-- Axel (WSL bridge)
+-- ============================================================================
+rex.action({
+  name = "axel_diff",
+  title = "Axel: Diff pane",
+  category = "Axel",
+  keywords = "axel diff review undo turn changes",
+  run = function(ctx)
+    if ctx.server == nil then
+      error("Axel: switch to a WSL session first", 0)
+    end
+    local window_id = ""
+    if ctx.block_id then
+      local ok, described = pcall(rex.call, "session.describe_block", {
+        session_id = ctx.session_id,
+        block_id = ctx.block_id,
+      })
+      if ok and described and described.block and described.block.window_id then
+        window_id = described.block.window_id
+      end
+    end
+    local script = [[
+export PATH="/home/leo/.local/bin:/home/linuxbrew/.linuxbrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+wid="$1"
+tid=""
+if [ -n "$wid" ] && [ -f "$HOME/.axel/windows/$wid" ]; then
+  tid=$(tr -d '[:space:]' < "$HOME/.axel/windows/$wid")
+fi
+if [ -z "$tid" ]; then
+  tid=$(axel thread ls --json 2>/dev/null | python3 -c 'import sys,json; ts=[x["thread"]["id"] for x in json.load(sys.stdin) if x.get("thread",{}).get("state")=="open"]; print(ts[0] if ts else "")' 2>/dev/null)
+fi
+if [ -z "$tid" ]; then
+  echo "No open Axel thread found."
+  read -r -n 1 _
+  exit 0
+fi
+exec axel thread diff "$tid" --pane
+]]
+    local _, err = rex.session.new_layer({
+      bounds = { 0.06, 0.06, 0.88, 0.88 },
+      focus = true,
+      layout = {
+        block = {
+          flavor = "com.superlogical.terminal.shell",
+          label = "Axel Diff",
+          options = {
+            command = { "sh", "-c", script, "axel-diff", window_id },
+          },
+        },
+      },
+    })
+    if err ~= nil then
+      error("axel_diff: " .. tostring(err), 0)
+    end
+  end,
+})
 
 -- ============================================================================
 -- Leaf (WSL bridge)
