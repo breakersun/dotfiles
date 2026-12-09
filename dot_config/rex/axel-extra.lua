@@ -84,7 +84,14 @@ rex.action {
           flavor = TERMINAL,
           label = "Axel Diff",
           options = {
-            command = { AXEL, "thread", "diff", thread_id, "--pane" },
+            command = {
+              "bash",
+              "-c",
+              [[if ! err=$("$1" thread diff "$2" --stat 2>&1); then printf '%s\n' "$err"; read -r -t 0.05 -n 1000 -s _ 2>/dev/null || true; printf '\nPress any key to close...'; read -r -s -n 1 _ || true; exit 0; fi; if ! "$1" thread diff "$2" --pane; then printf '\nPress any key to close...'; read -r -s -n 1 _ || true; fi]],
+              "axel-diff",
+              AXEL,
+              thread_id,
+            },
           },
         },
       },

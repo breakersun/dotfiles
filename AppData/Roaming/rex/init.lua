@@ -791,6 +791,11 @@ rex.action({
     local script = [[
 export PATH="/home/leo/.local/bin:/home/linuxbrew/.linuxbrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 wid="$1"
+pause() {
+  read -r -t 0.05 -n 1000 -s _ 2>/dev/null || true
+  printf '\nPress any key to close...'
+  read -r -s -n 1 _ || true
+}
 tid=""
 if [ -n "$wid" ] && [ -f "$HOME/.axel/windows/$wid" ]; then
   tid=$(tr -d '[:space:]' < "$HOME/.axel/windows/$wid")
@@ -800,10 +805,17 @@ if [ -z "$tid" ]; then
 fi
 if [ -z "$tid" ]; then
   echo "No open Axel thread found."
-  read -r -n 1 _
+  pause
   exit 0
 fi
-exec axel thread diff "$tid" --pane
+if ! err=$(axel thread diff "$tid" --stat 2>&1); then
+  printf '%s\n' "$err"
+  pause
+  exit 0
+fi
+if ! axel thread diff "$tid" --pane; then
+  pause
+fi
 ]]
     local _, err = rex.session.new_layer({
       bounds = { 0.06, 0.06, 0.88, 0.88 },
@@ -813,7 +825,7 @@ exec axel thread diff "$tid" --pane
           flavor = "com.superlogical.terminal.shell",
           label = "Axel Diff",
           options = {
-            command = { "sh", "-c", script, "axel-diff", window_id },
+            command = { "bash", "-c", script, "axel-diff", window_id },
           },
         },
       },
