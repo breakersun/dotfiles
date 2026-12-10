@@ -143,6 +143,18 @@ local function remote_tool_options(bin, dir)
   return opts
 end
 
+-- Login-shell script for the palette-only WSL tools below: PATH first, an
+-- optional X11 clipboard hook (the systemd-started `rex server` exports no
+-- DISPLAY, and `ok` copies through X11), then exec. $PATH stays quoted: the
+-- same script also travels through Windows (wsl.exe) to reach WSL.
+local function wsl_tool_script(bin, extra)
+  local s = 'export PATH=' .. REMOTE_TOOL_PATH .. ':"$PATH"; '
+  if extra and extra.x11_clipboard then
+    s = s .. "[ -S /tmp/.X11-unix/X0 ] && export DISPLAY=${DISPLAY:-:0}; "
+  end
+  return s .. "exec " .. bin
+end
+
 rex.action({
   name = "new_tab_shell",
   title = "New Tab (choose shell)...",
@@ -382,7 +394,7 @@ rex.action({
 -- Closes automatically when lazygit quits.
 rex.action({
   name = "lazygit",
-  title = "Lazygit (floating)",
+  title = "Lazygit",
   keywords = "git lazygit floating popup",
   args = { cwd = "string?" },
   run = function(ctx, args)
@@ -415,7 +427,7 @@ rex.action({
 -- Closes automatically when yazi quits.
 rex.action({
   name = "yazi",
-  title = "Yazi (floating)",
+  title = "Yazi",
   keywords = "yazi file manager explorer floating popup",
   args = { cwd = "string?" },
   run = function(ctx, args)
@@ -443,6 +455,82 @@ rex.action({
     })
   end,
 })
+
+-- Floating WSL tools reachable from the Command Palette only (no keybindings).
+-- Each closes automatically when the tool quits. lazydocker follows the focused
+-- pane's directory; cc-switch and ok start in the WSL home directory.
+-- In a WSL-server session the tool runs on that server; in a local Windows
+-- session it runs through wsl.exe (Docker is native to WSL here, so lazydocker
+-- has no Windows fallback).
+local FLOATING_TOOLS = {
+  {
+    name = "lazydocker",
+    title = "Lazydocker",
+    label = "lazydocker",
+    bin = "lazydocker",
+    keywords = "docker compose container lazydocker floating popup",
+    args = { cwd = "string?" },
+    inherit_cwd = true,
+  },
+  {
+    name = "cc_switch",
+    title = "CC-Switch",
+    label = "cc-switch",
+    bin = "cc-switch",
+    keywords = "cc-switch provider claude codex gemini opencode mcp quota floating popup",
+    inherit_cwd = false,
+  },
+  {
+    name = "oak_keyring",
+    title = "Oak Keyring / ok",
+    label = "ok",
+    bin = "ok",
+    keywords = "ok oak keyring password secret vault manager floating popup",
+    inherit_cwd = false,
+    x11_clipboard = true,
+  },
+}
+
+for _, tool in ipairs(FLOATING_TOOLS) do
+  rex.action({
+    name = tool.name,
+    title = tool.title,
+    keywords = tool.keywords,
+    args = tool.args,
+    run = function(ctx, args)
+      if not ctx.session_id then return end
+      local dir
+      if tool.inherit_cwd then
+        dir = (args and args.cwd) or pane_cwd(ctx)
+      end
+      -- wsl.exe -e hands the script over as one argument. With `--` WSL's
+      -- default shell re-parses it and word-splits $PATH entries with spaces.
+      local script = wsl_tool_script(tool.bin, tool)
+      local command
+      if ctx.server ~= nil then
+        command = { "bash", "-lc", script }
+      elseif dir and dir ~= "" then
+        command = { "wsl.exe", "--cd", dir, "-e", "bash", "-lc", script }
+      else
+        command = { "wsl.exe", "-e", "bash", "-lc", script }
+      end
+      local opts = { command = command }
+      if ctx.server ~= nil and dir and dir ~= "" then opts.cwd = dir end
+      return rex.call("session.new_layer", {
+        session_id = ctx.session_id,
+        bounds = { 0.05, 0.05, 0.9, 0.9 },
+        focus = true,
+        layout = {
+          block = {
+            flavor = "com.superlogical.terminal.shell",
+            label = tool.label,
+            options = opts,
+          },
+        },
+      })
+    end,
+  })
+end
 
 -- Tiled pane minimize / restore (via minimized floating layers):
 -- Minimize floats the focused tiled pane and minimizes its layer so Rex shows
