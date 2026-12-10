@@ -127,7 +127,32 @@ local SHELLS = {
 }
 
 -- Helper: build native Linux options for remote Rex hosts (e.g. wsl, tencent-cloud).
-local REMOTE_TOOL_PATH = "/home/linuxbrew/.linuxbrew/bin:/home/leo/.local/bin:/home/leo/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
+local REMOTE_TOOL_PATH = "/opt/homebrew/bin:/home/linuxbrew/.linuxbrew/bin:$HOME/.linuxbrew/bin:$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
+
+local TOOL_INSTALL_META = {
+  lazygit = {
+    brew = "lazygit",
+    hint = "brew install lazygit  # or: sudo apt install lazygit / https://github.com/jesseduffield/lazygit",
+  },
+  yazi = {
+    brew = "yazi",
+    hint = "brew install yazi  # or: cargo install --locked yazi-fm yazi-cli",
+  },
+  lazydocker = {
+    brew = "lazydocker",
+    hint = "brew install lazydocker  # or: https://github.com/jesseduffield/lazydocker",
+  },
+  ["cc-switch"] = {
+    hint = "brew install cc-switch-cli  # or: https://github.com/SaladDay/cc-switch-cli",
+  },
+  ok = {
+    hint = "brew install openkeyring/oak-keyring/ok  # or: https://github.com/OpenKeyring/oak-keyring",
+  },
+}
+
+local function sh_quote(s)
+  return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
+end
 
 local function remote_shell_options(dir)
   local opts = {}
@@ -135,24 +160,65 @@ local function remote_shell_options(dir)
   return opts
 end
 
+-- Build a bash script that sets PATH (with $HOME expanded and $PATH quoted so
+-- Windows entries with spaces are never word-split), applies optional hooks,
+-- and guards against missing binaries instead of flashing the pane shut.
+local function wsl_tool_script(bin, extra)
+  local meta = TOOL_INSTALL_META[bin] or {}
+  local qbin = sh_quote(bin)
+  local parts = {
+    'export PATH="' .. REMOTE_TOOL_PATH .. ':$PATH"',
+  }
+  if extra and extra.x11_clipboard then
+    table.insert(parts, "[ -S /tmp/.X11-unix/X0 ] && export DISPLAY=${DISPLAY:-:0}")
+  end
+  table.insert(parts, "if ! command -v " .. qbin .. " >/dev/null 2>&1; then")
+  table.insert(parts, "  host=$(hostname 2>/dev/null || echo remote)")
+  table.insert(parts, '  printf "\'%s\' is not installed on %s.\\n" ' .. qbin .. ' "$host"')
+  if meta.hint then
+    table.insert(parts, '  printf "Install: %s\\n\\n" ' .. sh_quote(meta.hint))
+  else
+    table.insert(parts, '  printf "\\n"')
+  end
+  table.insert(parts, "  read -r -t 0.05 -n 1000 -s _ 2>/dev/null || true")
+  if meta.brew then
+    local qpkg = sh_quote(meta.brew)
+    table.insert(parts, "  if command -v brew >/dev/null 2>&1; then")
+    table.insert(parts, '    printf "Install now with Homebrew (brew install %s)? [y/N] (or [s] for shell): " ' .. qpkg)
+    table.insert(parts, "    read -r -n 1 ans || true")
+    table.insert(parts, '    printf "\\n"')
+    table.insert(parts, '    case "$ans" in')
+    table.insert(parts, "      y|Y)")
+    table.insert(parts, "        if brew install " .. qpkg .. " && command -v " .. qbin .. " >/dev/null 2>&1; then")
+    table.insert(parts, "          exec " .. qbin)
+    table.insert(parts, "        fi")
+    table.insert(parts, '        printf "\\nInstall failed or binary not in PATH. Press any key to close..."')
+    table.insert(parts, "        read -r -t 0.05 -n 1000 -s _ 2>/dev/null || true")
+    table.insert(parts, "        read -r -s -n 1 _ || true")
+    table.insert(parts, "        ;;")
+    table.insert(parts, "      s|S)")
+    table.insert(parts, '        exec "${SHELL:-bash}" -l')
+    table.insert(parts, "        ;;")
+    table.insert(parts, "    esac")
+    table.insert(parts, "    exit 1")
+    table.insert(parts, "  fi")
+  end
+  table.insert(parts, '  printf "Press [s] to open shell, or any other key to close..."')
+  table.insert(parts, "  read -r -n 1 ans || true")
+  table.insert(parts, '  printf "\\n"')
+  table.insert(parts, '  case "$ans" in s|S) exec "${SHELL:-bash}" -l ;; esac')
+  table.insert(parts, "  exit 1")
+  table.insert(parts, "fi")
+  table.insert(parts, "exec " .. qbin)
+  return table.concat(parts, "\n")
+end
+
 local function remote_tool_options(bin, dir)
   local opts = {
-    command = { "bash", "-lc", 'export PATH="' .. REMOTE_TOOL_PATH .. ':$PATH"; exec ' .. bin },
+    command = { "bash", "-lc", wsl_tool_script(bin) },
   }
   if dir and dir ~= "" then opts.cwd = dir end
   return opts
-end
-
--- Login-shell script for the palette-only WSL tools below: PATH first, an
--- optional X11 clipboard hook (the systemd-started `rex server` exports no
--- DISPLAY, and `ok` copies through X11), then exec. $PATH stays quoted: the
--- same script also travels through Windows (wsl.exe) to reach WSL.
-local function wsl_tool_script(bin, extra)
-  local s = 'export PATH=' .. REMOTE_TOOL_PATH .. ':"$PATH"; '
-  if extra and extra.x11_clipboard then
-    s = s .. "[ -S /tmp/.X11-unix/X0 ] && export DISPLAY=${DISPLAY:-:0}; "
-  end
-  return s .. "exec " .. bin
 end
 
 rex.action({
