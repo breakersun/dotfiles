@@ -598,11 +598,122 @@ for _, tool in ipairs(FLOATING_TOOLS) do
   })
 end
 
--- Tiled pane minimize / restore (via minimized floating layers):
--- Minimize floats the focused tiled pane and minimizes its layer so Rex shows
--- its native minimized-pane indicator (keeps the process running). Restore
--- re-tiles it beside the focused pane (instant if 1, or rex.ui.pick if >1),
--- ignoring the dedicated `scratch` layer.
+-- Tiled/floating pane minimize (`leader->m`) and current-tab pane picker (`ctrl+;`):
+-- Minimize on a tiled pane saves its split slot in `minimized_dock`, floats it,
+-- and minimizes its layer (native minimized-pane indicator; keeps process running).
+-- Minimize on a non-scratch floating pane minimizes it without setting `minimized_dock`.
+-- Pane Picker (`ctrl+;`) lists all panes in the current tab (excluding `scratch`):
+--   - tiled / visible float -> focus
+--   - minimized from tiled  -> re-dock to previous slot (or dwindle) & focus
+--   - minimized from float  -> unminimize as float & focus
+local minimized_dock = {} -- [block_id] = { anchor, direction, side, ratio }
+
+local function find_active_window(view, block_id)
+  if not (view and view.windows) then return nil end
+  if view.active_window_id then
+    for _, w in ipairs(view.windows) do
+      if w.window_id == view.active_window_id then
+        return w
+      end
+    end
+  end
+  if block_id then
+    for _, w in ipairs(view.windows) do
+      for _, layer in ipairs(w.layers or {}) do
+        for _, b in ipairs(layer.blocks or {}) do
+          if b.block_id == block_id then
+            return w
+          end
+        end
+      end
+    end
+  end
+  return view.windows[1]
+end
+
+local function find_tiled_layer(window)
+  if not window then return nil end
+  for _, layer in ipairs(window.layers or {}) do
+    if layer.kind == "tiled" then
+      return layer
+    end
+  end
+  return nil
+end
+
+local function find_split_slot(node, block_id)
+  if not (node and node.split) then return nil end
+  local s = node.split
+  if s.before and s.before.block_id == block_id then
+    return {
+      anchor = first_block(s.after),
+      direction = s.direction,
+      side = "before",
+      ratio = s.ratio,
+    }
+  end
+  if s.after and s.after.block_id == block_id then
+    return {
+      anchor = first_block(s.before),
+      direction = s.direction,
+      side = "after",
+      ratio = s.ratio,
+    }
+  end
+  return find_split_slot(s.before, block_id) or find_split_slot(s.after, block_id)
+end
+
+local function layer_has_block(layer, block_id)
+  if not (layer and block_id) then return false end
+  for _, b in ipairs(layer.blocks or {}) do
+    if b.block_id == block_id then return true end
+  end
+  return false
+end
+
+local function redock_block(session_id, window, target_id, focus_block_id)
+  local tiled = find_tiled_layer(window)
+  if not tiled then return false end
+
+  local saved = minimized_dock[target_id]
+  local anchor, dir, side, ratio
+  if saved and saved.anchor and layer_has_block(tiled, saved.anchor) then
+    anchor = saved.anchor
+    dir = saved.direction or "horizontal"
+    side = saved.side or "after"
+    ratio = saved.ratio
+  else
+    if focus_block_id and layer_has_block(tiled, focus_block_id) then
+      anchor = focus_block_id
+    else
+      anchor = tiled.layout and first_block(tiled.layout)
+    end
+    local pdir = anchor and tiled.layout and parent_split_dir(tiled.layout, anchor, nil)
+    dir = (pdir == "horizontal") and "vertical" or "horizontal"
+    side = "after"
+  end
+
+  if not anchor then return false end
+
+  local req = {
+    session_id = session_id,
+    block_id = target_id,
+    anchor_block_id = anchor,
+    direction = dir,
+    side = side,
+  }
+  if type(ratio) == "number" and ratio > 0 and ratio < 1 then
+    req.ratio = ratio
+  end
+  rex.call("session.move_block", req)
+  minimized_dock[target_id] = nil
+  rex.call("session.focus_block", {
+    session_id = session_id,
+    block_id = target_id,
+  })
+  return true
+end
+
 rex.action({
   name = "pane_minimize",
   title = "Minimize Pane (native indicator)",
@@ -610,41 +721,64 @@ rex.action({
   run = function(ctx)
     if not (ctx.session_id and ctx.block_id) then return end
     local view = rex.call("session.view", { session_id = ctx.session_id })
-    for _, w in ipairs((view and view.windows) or {}) do
-      for _, layer in ipairs(w.layers or {}) do
+    local w = find_active_window(view, ctx.block_id)
+    if not w then return end
+
+    for _, layer in ipairs(w.layers or {}) do
+      local blocks = layer.blocks or {}
+      local found = false
+      local found_block
+      local fallback
+      for _, b in ipairs(blocks) do
+        if b.block_id == ctx.block_id then
+          found = true
+          found_block = b
+        elseif not fallback then
+          fallback = b.block_id
+        end
+      end
+
+      if found then
         if layer.kind == "tiled" then
-          local blocks = layer.blocks or {}
-          local fallback
-          local found = false
-          for _, b in ipairs(blocks) do
-            if b.block_id == ctx.block_id then
-              found = true
-            elseif not fallback then
-              fallback = b.block_id
-            end
-          end
-          if found then
-            if #blocks <= 1 then return end
-            local f = rex.call("session.float_block", {
+          if #blocks <= 1 then return end
+          local slot = layer.layout and find_split_slot(layer.layout, ctx.block_id)
+          minimized_dock[ctx.block_id] = slot or { direction = "horizontal", side = "after" }
+          local f = rex.call("session.float_block", {
+            session_id = ctx.session_id,
+            block_id = ctx.block_id,
+            bounds = { 0.1, 0.1, 0.8, 0.8 },
+          })
+          if f and f.layer_id then
+            rex.call("session.set_layer_state", {
               session_id = ctx.session_id,
-              block_id = ctx.block_id,
-              bounds = { 0.1, 0.1, 0.8, 0.8 },
+              layer_id = f.layer_id,
+              state = "minimized",
             })
-            if f and f.layer_id then
-              rex.call("session.set_layer_state", {
-                session_id = ctx.session_id,
-                layer_id = f.layer_id,
-                state = "minimized",
-              })
-            end
-            if fallback then
-              rex.call("session.focus_block", {
-                session_id = ctx.session_id,
-                block_id = fallback,
-              })
-            end
-            return
           end
+          if fallback then
+            rex.call("session.focus_block", {
+              session_id = ctx.session_id,
+              block_id = fallback,
+            })
+          end
+          return
+        elseif layer.kind == "floating" then
+          if found_block and found_block.label == SCRATCH then return end
+          minimized_dock[ctx.block_id] = nil
+          rex.call("session.set_layer_state", {
+            session_id = ctx.session_id,
+            layer_id = layer.layer_id,
+            state = "minimized",
+          })
+          local tiled = find_tiled_layer(w)
+          local back = tiled and tiled.layout and first_block(tiled.layout)
+          if back then
+            rex.call("session.focus_block", {
+              session_id = ctx.session_id,
+              block_id = back,
+            })
+          end
+          return
         end
       end
     end
@@ -652,87 +786,106 @@ rex.action({
 })
 
 rex.action({
-  name = "pane_restore",
-  title = "Restore Minimized Pane...",
-  keywords = "pane restore unminimize floating background",
+  name = "pane_picker",
+  title = "Pick Pane (current tab)...",
+  keywords = "pane block picker switch restore focus minimize dock float",
   run = function(ctx)
-    if not (ctx.session_id and ctx.block_id) then return end
+    if not ctx.session_id then return end
     local view = rex.call("session.view", { session_id = ctx.session_id })
-    local minimized = {}
-    for _, w in ipairs((view and view.windows) or {}) do
-      for _, layer in ipairs(w.layers or {}) do
-        if layer.kind == "floating" and layer.state == "minimized" then
-          for _, b in ipairs(layer.blocks or {}) do
-            if b.label ~= SCRATCH then
-              table.insert(minimized, b)
-            end
+    local w = find_active_window(view, ctx.block_id)
+    if not w then return end
+
+    local active_id = ctx.block_id or w.focused_block_id
+    local entries = {}
+    local by_id = {}
+
+    for _, layer in ipairs(w.layers or {}) do
+      for _, b in ipairs(layer.blocks or {}) do
+        if not (layer.kind == "floating" and b.label == SCRATCH) then
+          local is_active = (b.block_id == active_id)
+          local is_min = (layer.kind == "floating" and layer.state == "minimized")
+          local will_dock = is_min and (minimized_dock[b.block_id] ~= nil)
+
+          local badge
+          if is_min then
+            badge = will_dock and "[min -> dock]" or "[min -> float]"
+          elseif layer.kind == "floating" then
+            badge = is_active and "[float · active]" or "[float]"
+          else
+            badge = is_active and "[active]" or "[tiled]"
           end
+
+          local ok_t, tr = pcall(rex.call, "com.superlogical.terminal.title", {
+            session_id = ctx.session_id,
+            block_id = b.block_id,
+          })
+          local ok_p, pr = pcall(rex.call, "com.superlogical.terminal.pwd", {
+            session_id = ctx.session_id,
+            block_id = b.block_id,
+          })
+          local name = (b.label and b.label ~= "" and b.label)
+            or (ok_t and tr and tr.title and tr.title ~= "" and tr.title)
+            or b.block_id
+          local sub = ok_p and pr and pr.pwd
+          if sub then sub = sub:gsub("^file://[^/]*", "") end
+
+          local entry = {
+            block_id = b.block_id,
+            layer_id = layer.layer_id,
+            is_active = is_active,
+            is_min = is_min,
+            will_dock = will_dock,
+            item = {
+              id = b.block_id,
+              title = name .. "  " .. badge,
+              subtitle = sub,
+              icon = "terminal",
+            },
+          }
+          table.insert(entries, entry)
+          by_id[b.block_id] = entry
         end
       end
     end
-    if #minimized == 0 then return end
+    if #entries == 0 then return end
 
-    local target_id
-    if #minimized == 1 then
-      target_id = minimized[1].block_id
+    -- Put non-active panes first and the currently active pane last
+    local items = {}
+    for _, e in ipairs(entries) do
+      if not e.is_active then table.insert(items, e.item) end
+    end
+    for _, e in ipairs(entries) do
+      if e.is_active then table.insert(items, e.item) end
+    end
+
+    local choice = rex.ui.pick({
+      title = "Pick Pane",
+      placeholder = "Filter pane in current tab...",
+      confirm = "Select",
+      items = items,
+    })
+    if type(choice) ~= "string" then return end
+
+    local target = by_id[choice]
+    if not target then return end
+
+    if target.is_min then
+      if target.will_dock then
+        redock_block(ctx.session_id, w, target.block_id, active_id)
+      else
+        rex.call("session.set_layer_state", {
+          session_id = ctx.session_id,
+          layer_id = target.layer_id,
+          state = "normal",
+          focus = true,
+        })
+      end
     else
-      local items = {}
-      for i, b in ipairs(minimized) do
-        local ok_t, tr = pcall(rex.call, "com.superlogical.terminal.title", {
-          session_id = ctx.session_id,
-          block_id = b.block_id,
-        })
-        local ok_p, pr = pcall(rex.call, "com.superlogical.terminal.pwd", {
-          session_id = ctx.session_id,
-          block_id = b.block_id,
-        })
-        local title = (b.label and b.label ~= "" and b.label)
-          or (ok_t and tr and tr.title and tr.title ~= "" and tr.title)
-          or ("Pane " .. i)
-        local sub = ok_p and pr and pr.pwd
-        if sub then sub = sub:gsub("^file://[^/]*", "") end
-        table.insert(items, {
-          id = b.block_id,
-          title = title,
-          subtitle = sub,
-          icon = "terminal",
-        })
-      end
-      local choice = rex.ui.pick({
-        title = "Restore Minimized Pane",
-        placeholder = "Filter pane...",
-        confirm = "Restore",
-        items = items,
+      rex.call("session.focus_block", {
+        session_id = ctx.session_id,
+        block_id = target.block_id,
       })
-      if type(choice) ~= "string" then return end
-      target_id = choice
     end
-
-    -- Use dwindle direction relative to focused pane
-    local dir = "horizontal"
-    for _, w in ipairs((view and view.windows) or {}) do
-      for _, layer in ipairs(w.layers or {}) do
-        if layer.kind == "tiled" and layer.layout then
-          local pdir = parent_split_dir(layer.layout, ctx.block_id, nil)
-          if pdir then
-            dir = (pdir == "horizontal") and "vertical" or "horizontal"
-            break
-          end
-        end
-      end
-    end
-
-    rex.call("session.move_block", {
-      session_id = ctx.session_id,
-      block_id = target_id,
-      anchor_block_id = ctx.block_id,
-      direction = dir,
-      side = "after",
-    })
-    rex.call("session.focus_block", {
-      session_id = ctx.session_id,
-      block_id = target_id,
-    })
   end,
 })
 
@@ -891,8 +1044,8 @@ rex.bind(P .. ">g", "lazygit")                                       -- floating
 rex.bind(P .. ">y", "yazi")                                          -- floating yazi in pane CWD
 rex.bind(P .. ">a", "agent_palette")                                 -- agent quick-open palette
 rex.bind(P .. ">d", "axel_diff")                                     -- Axel diff pane for current thread
-rex.bind(P .. ">m", "pane_minimize")                                 -- minimize tiled pane to background
-rex.bind(P .. ">shift+m", "pane_restore")                            -- restore minimized pane
+rex.bind(P .. ">m", "pane_minimize")                                 -- minimize pane to background (tiled or floating)
+rex.bind("ctrl+;", "pane_picker")                                    -- pick pane in current tab (focus / restore)
 rex.bind(P .. ">f", "pane.zoom")                                     -- toggle tiled / maximized pane
 -- rex.bind(P .. ">o", "pane.focus_next")                               -- o  select-pane -t :.+
 rex.bind(P .. ">v", "pane.copy_mode.enter")                          -- v  copy-mode
