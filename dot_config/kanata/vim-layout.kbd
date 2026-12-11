@@ -85,7 +85,7 @@
   j_   down
   k_   up
   l_   right
-  t_   (cmd wt)
+  t_   (cmd rexapp)
   ,_   pgup
   ._   pgdn
 
