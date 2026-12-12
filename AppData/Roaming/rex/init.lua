@@ -1014,6 +1014,70 @@ rex.action({
   end,
 })
 
+-- Toggle between the two most recently used tabs in the current session (ctrl+tab).
+-- Keeps a per-session pair in memory so repeated presses cleanly flip A <-> B;
+-- switching to any other tab starts a new pair via Rex's focus_history.reverse.
+local tab_mru_pair = {} -- [session_id] = { window_a, window_b }
+
+local function tab_server_api(ctx)
+  if ctx.server and rex.server then
+    local ok, api = pcall(rex.server, ctx.server)
+    if ok and api then return api end
+  end
+  return rex
+end
+
+local function window_index(view, window_id)
+  if not (view and window_id) then return nil end
+  for i, w in ipairs(view.windows or {}) do
+    if w.window_id == window_id then return i end
+  end
+  return nil
+end
+
+rex.action({
+  name = "tab_last",
+  title = "Switch to Last Tab (current session)",
+  keywords = "tab window last recent mru alternate toggle previous",
+  run = function(ctx)
+    if not ctx.session_id then return end
+    local api = tab_server_api(ctx)
+    local view = api.call("session.view", { session_id = ctx.session_id })
+    local cur = view and view.active_window_id
+    if not cur then return end
+
+    local pair = tab_mru_pair[ctx.session_id]
+    local target
+    if pair then
+      if cur == pair[1] and window_index(view, pair[2]) then
+        target = pair[2]
+      elseif cur == pair[2] and window_index(view, pair[1]) then
+        target = pair[1]
+      end
+    end
+
+    if target then
+      local idx = window_index(view, target)
+      api.call("session.focus_window", {
+        session_id = ctx.session_id,
+        window_id = target,
+      })
+      if idx then rex.client.queue("client.tab.goto", { index = idx }) end
+      return
+    end
+
+    local res = api.call("focus_history.reverse", {
+      session_id = ctx.session_id,
+      not_window_id = cur,
+    })
+    if res and res.reversed and res.window_id then
+      tab_mru_pair[ctx.session_id] = { cur, res.window_id }
+      local idx = window_index(view, res.window_id)
+      if idx then rex.client.queue("client.tab.goto", { index = idx }) end
+    end
+  end,
+})
+
 -- ============================================================================
 -- Prefix (ctrl+b) bindings
 -- ============================================================================
@@ -1026,6 +1090,7 @@ rex.bind(P .. ">ctrl+b", "pane.send_key", { key = "ctrl+b" })
 rex.bind(P .. ">b", "client.sidebar.toggle")
 
 -- Tabs (tmux windows)
+rex.bind("ctrl+tab", "tab_last")                                     -- toggle last two tabs in current session
 rex.bind(P .. ">c", "new_tab_shell")                                 -- new-window (pick shell + name)
 rex.bind(P .. ">]", "client.tab.next")                               -- next-window
 rex.bind(P .. ">[", "client.tab.previous")                           -- previous-window
