@@ -18,6 +18,7 @@ rex.unbind("ctrl+shift+n")    -- session.new
 for _, dir in ipairs({ "left", "down", "up", "right" }) do
   rex.unbind("ctrl+alt+shift+" .. dir) -- pane.move.*
 end
+rex.unbind("f1")              -- client.about (free F1 for TUIs like yazi)
 
 -- ============================================================================
 -- Custom actions
