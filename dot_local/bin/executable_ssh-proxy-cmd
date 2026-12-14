@@ -1,0 +1,51 @@
+#!/bin/sh
+# Dynamic SSH ProxyCommand wrapper for WSL/Linux.
+# Follows ALL_PROXY / HTTPS_PROXY / HTTP_PROXY from shell (e.g. .bashrc proxy()).
+# Falls back to probing local proxy ports when env is unset, else direct.
+# Set SSH_PROXY_DIRECT=1 to force direct connection.
+set -eu
+
+host="$1"
+port="$2"
+
+if [ "${SSH_PROXY_DIRECT:-0}" = "1" ]; then
+    exec nc "$host" "$port"
+fi
+
+proxy_url="${ALL_PROXY:-${all_proxy:-${HTTPS_PROXY:-${https_proxy:-${HTTP_PROXY:-${http_proxy:-}}}}}}"
+
+if [ -n "$proxy_url" ]; then
+    case "$proxy_url" in
+        socks5://*|socks5h://*)
+            addr="${proxy_url#*://}"
+            addr="${addr%/}"
+            exec nc -X 5 -x "$addr" "$host" "$port"
+            ;;
+        http://*|https://*)
+            addr="${proxy_url#*://}"
+            addr="${addr%/}"
+            exec nc -X connect -x "$addr" "$host" "$port"
+            ;;
+        *)
+            exec nc -X connect -x "$proxy_url" "$host" "$port"
+            ;;
+    esac
+fi
+
+_port_up() {
+    nc -z -w 1 127.0.0.1 "$1" >/dev/null 2>&1
+}
+
+if _port_up 7890; then
+    exec nc -X 5 -x 127.0.0.1:7890 "$host" "$port"
+elif _port_up 52306; then
+    exec nc -X 5 -x 127.0.0.1:52306 "$host" "$port"
+elif _port_up 52345; then
+    exec nc -X connect -x 127.0.0.1:52345 "$host" "$port"
+elif _port_up 20170; then
+    exec nc -X 5 -x 127.0.0.1:20170 "$host" "$port"
+elif _port_up 20172; then
+    exec nc -X connect -x 127.0.0.1:20172 "$host" "$port"
+fi
+
+exec nc "$host" "$port"

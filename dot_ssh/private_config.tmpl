@@ -34,16 +34,26 @@ Host oldhome-d1
 Host github.com
     User git
     # vault key (github:leosunsl@outlook.com entry) = breakersun account key
+{{- if eq .chezmoi.os "windows" }}
+    # IdentityFile ~/.ssh/leosunsl
+    # IdentitiesOnly yes
+    ProxyCommand powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {{ .chezmoi.homeDir }}\.local\bin\ssh-proxy-cmd.ps1 %h %p
+{{- else }}
     IdentityFile ~/.ssh/leosunsl
     IdentitiesOnly yes
-    ProxyCommand nc -X 5 -x 127.0.0.1:7890 %h %p
+    ProxyCommand ~/.local/bin/ssh-proxy-cmd %h %p
+{{- end }}
 
 Host github.work
     HostName github.com
     User git
     IdentityFile ~/.ssh/sunlong-work
     IdentitiesOnly yes
-    ProxyCommand nc -X 5 -x 127.0.0.1:7890 %h %p
+{{- if eq .chezmoi.os "windows" }}
+    ProxyCommand powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {{ .chezmoi.homeDir }}\.local\bin\ssh-proxy-cmd.ps1 %h %p
+{{- else }}
+    ProxyCommand ~/.local/bin/ssh-proxy-cmd %h %p
+{{- end }}
 
 Host workhorse
     HostName 10.84.4.80
