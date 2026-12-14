@@ -102,18 +102,70 @@ bind 'set completion-ignore-case on'
 
 [ -f ~/.fzf.bash ] && source ~/.fzf.bash
 
-function proxy_on(){
-    export all_proxy=socks5://127.0.0.1:7890
-    export http_proxy=http://127.0.0.1:7890
-    export https_proxy=http://127.0.0.1:7890
-    echo -e "Proxy Enabled"
+function proxy() {
+    local no_proxy_list="localhost,127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,.lan,.local,.tonlyele.com"
+
+    _proxy_port_up() {
+        timeout 0.15 bash -c "exec 3<>/dev/tcp/127.0.0.1/$1" 2>/dev/null
+    }
+
+    _proxy_set() {
+        local port="$1" label="$2" socks_port="${3:-}"
+        export http_proxy="http://127.0.0.1:${port}"
+        export https_proxy="http://127.0.0.1:${port}"
+        export HTTP_PROXY="$http_proxy"
+        export HTTPS_PROXY="$https_proxy"
+        if [ -n "$socks_port" ]; then
+            export all_proxy="socks5://127.0.0.1:${socks_port}"
+        else
+            export all_proxy="$http_proxy"
+        fi
+        export ALL_PROXY="$all_proxy"
+        export no_proxy="$no_proxy_list"
+        export NO_PROXY="$no_proxy_list"
+
+        if _proxy_port_up "$port"; then
+            echo "Proxy ON -> 127.0.0.1:${port} (${label}) [listening]"
+        else
+            echo "Proxy ON -> 127.0.0.1:${port} (${label}) [WARN: port not listening]"
+        fi
+    }
+
+    case "${1:-status}" in
+        7890|home)
+            # FlClash mixed-port 同时支持 HTTP 和 SOCKS5
+            _proxy_set 7890 "Home / OIX FlClash" 7890
+            ;;
+        52345|office)
+            # v2rayA 52345 是纯 HTTP，配对的 SOCKS5 是 52306
+            _proxy_set 52345 "Office / v2rayA" 52306
+            ;;
+        off|0)
+            unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
+            echo "Proxy OFF"
+            ;;
+        status|"")
+            echo "http_proxy=${http_proxy:-(unset)}"
+            echo "all_proxy=${all_proxy:-(unset)}"
+            printf "ports: 7890=%s  52345=%s\n" \
+                "$(_proxy_port_up 7890 && echo UP || echo down)" \
+                "$(_proxy_port_up 52345 && echo UP || echo down)"
+            ;;
+        *)
+            echo "Usage: proxy {7890|home|52345|office|off|status}"
+            return 1
+            ;;
+    esac
 }
-function proxy_off(){
-    unset all_proxy
-    unset http_proxy
-    unset https_proxy
-    echo -e "Proxy Disabled"
-}
+
+# Auto-detect proxy for SSH / tmux sessions where WSL autoProxy did not inject env
+if [ -z "$http_proxy" ] && [ -z "$HTTP_PROXY" ]; then
+    if timeout 0.15 bash -c 'exec 3<>/dev/tcp/127.0.0.1/7890' 2>/dev/null; then
+        proxy 7890 >/dev/null
+    elif timeout 0.15 bash -c 'exec 3<>/dev/tcp/127.0.0.1/52345' 2>/dev/null; then
+        proxy 52345 >/dev/null
+    fi
+fi
 
 [ -x /home/linuxbrew/.linuxbrew/bin/brew ] && eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
 
