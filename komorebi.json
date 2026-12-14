@@ -14,6 +14,37 @@
     "unfocused_border": "Base03",
     "bar_accent": "Base0D"
   },
+  "ignore_rules": [
+    {
+      "kind": "Exe",
+      "id": "LightPeek.exe",
+      "matching_strategy": "Equals"
+    },
+    [
+      {
+        "kind": "Exe",
+        "id": "eudic.exe",
+        "matching_strategy": "Equals"
+      },
+      {
+        "kind": "Title",
+        "id": "eusoft_eudic_en_win32",
+        "matching_strategy": "Equals"
+      }
+    ],
+    [
+      {
+        "kind": "Exe",
+        "id": "eudic.exe",
+        "matching_strategy": "Equals"
+      },
+      {
+        "kind": "Title",
+        "id": "eudic",
+        "matching_strategy": "Equals"
+      }
+    ]
+  ],
   "monitors": [
     {
       "workspaces": [
