@@ -102,6 +102,10 @@ bind 'set completion-ignore-case on'
 
 [ -f ~/.fzf.bash ] && source ~/.fzf.bash
 
+_is_wsl() {
+    [ -n "${WSL_DISTRO_NAME:-}" ] || grep -qi microsoft /proc/version 2>/dev/null
+}
+
 function proxy() {
     local no_proxy_list="localhost,127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,.lan,.local,.tonlyele.com"
 
@@ -136,9 +140,29 @@ function proxy() {
             # FlClash mixed-port 同时支持 HTTP 和 SOCKS5
             _proxy_set 7890 "Home / OIX FlClash" 7890
             ;;
-        52345|office)
-            # v2rayA 52345 是纯 HTTP，配对的 SOCKS5 是 52306
-            _proxy_set 52345 "Office / v2rayA" 52306
+        52345)
+            if _is_wsl; then
+                # Windows v2rayA 系统代理专用口：52345 (HTTP) + 52306 (SOCKS5)
+                _proxy_set 52345 "Office / Win v2rayA" 52306
+            else
+                echo "Port 52345 is Windows/WSL v2rayA only; on native Linux use 'proxy office' (20172) or 'proxy 20171'." >&2
+                return 1
+            fi
+            ;;
+        20172)
+            # Linux v2rayA 默认分流 HTTP 口（无配套分流 SOCKS5）
+            _proxy_set 20172 "Linux v2rayA (shunt)"
+            ;;
+        20171)
+            # v2rayA 默认全代理口：20171 (HTTP) + 20170 (SOCKS5)
+            _proxy_set 20171 "v2rayA (global)" 20170
+            ;;
+        office)
+            if _is_wsl; then
+                _proxy_set 52345 "Office / Win v2rayA" 52306
+            else
+                _proxy_set 20172 "Office / Linux v2rayA (shunt)"
+            fi
             ;;
         off|0)
             unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
@@ -147,19 +171,30 @@ function proxy() {
         status|"")
             echo "http_proxy=${http_proxy:-(unset)}"
             echo "all_proxy=${all_proxy:-(unset)}"
-            printf "ports: 7890=%s  52345=%s\n" \
-                "$(_proxy_port_up 7890 && echo UP || echo down)" \
-                "$(_proxy_port_up 52345 && echo UP || echo down)"
+            if _is_wsl; then
+                printf "ports (WSL): 7890=%s  52345=%s\n" \
+                    "$(_proxy_port_up 7890 && echo UP || echo down)" \
+                    "$(_proxy_port_up 52345 && echo UP || echo down)"
+            else
+                printf "ports (Linux): 7890=%s  20172=%s  20171=%s\n" \
+                    "$(_proxy_port_up 7890 && echo UP || echo down)" \
+                    "$(_proxy_port_up 20172 && echo UP || echo down)" \
+                    "$(_proxy_port_up 20171 && echo UP || echo down)"
+            fi
             ;;
         *)
-            echo "Usage: proxy {7890|home|52345|office|off|status}"
+            if _is_wsl; then
+                echo "Usage: proxy {7890|home|52345|office|20171|20172|off|status}"
+            else
+                echo "Usage: proxy {7890|home|20172|20171|office|off|status}"
+            fi
             return 1
             ;;
     esac
 }
 
-# Auto-detect proxy for SSH / tmux sessions where WSL autoProxy did not inject env
-if [ -z "$http_proxy" ] && [ -z "$HTTP_PROXY" ]; then
+# WSL-only auto-detect for SSH / tmux sessions where WSL autoProxy did not inject env
+if _is_wsl && [ -z "$http_proxy" ] && [ -z "$HTTP_PROXY" ]; then
     if timeout 0.15 bash -c 'exec 3<>/dev/tcp/127.0.0.1/7890' 2>/dev/null; then
         proxy 7890 >/dev/null
     elif timeout 0.15 bash -c 'exec 3<>/dev/tcp/127.0.0.1/52345' 2>/dev/null; then
