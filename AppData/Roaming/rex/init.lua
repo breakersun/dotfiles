@@ -1115,6 +1115,8 @@ rex.bind("ctrl+;", "pane_picker")                                    -- pick pan
 rex.bind(P .. ">f", "pane.zoom")                                     -- toggle tiled / maximized pane
 -- rex.bind(P .. ">o", "pane.focus_next")                               -- o  select-pane -t :.+
 rex.bind(P .. ">v", "pane.copy_mode.enter")                          -- v  copy-mode
+rex.bind(P .. ">q", "quote_selection")                               -- q  quote selection/clipboard + comment into prompt
+rex.bind("copy/q", "quote_selection", { copy_mode = true })          -- q  in copy-mode: yank selection + quote + comment (use Esc to exit)
 rex.bind(P .. ">h", "pane.focus", { direction = "left" })
 rex.bind(P .. ">j", "pane.focus", { direction = "down" })
 rex.bind(P .. ">k", "pane.focus", { direction = "up" })
@@ -1208,6 +1210,11 @@ fi
     end
   end,
 })
+
+-- ============================================================================
+-- Quote Selection / Citation Action
+-- ============================================================================
+dofile((os.getenv("APPDATA") or "C:\\Users\\leosu\\AppData\\Roaming") .. "\\rex\\actions\\quote_selection.lua")
 
 -- ============================================================================
 -- Leaf (WSL bridge)
