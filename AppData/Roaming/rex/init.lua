@@ -11,7 +11,6 @@ for i = 1, 9 do
 end
 rex.unbind("ctrl+d")          -- pane.split.right
 rex.unbind("ctrl+shift+d")    -- pane.split.down
-rex.unbind("ctrl+]")          -- pane.focus_next
 rex.unbind("ctrl+shift+m")    -- pane.copy_mode.enter
 rex.unbind("ctrl+shift+enter") -- pane.zoom
 rex.unbind("ctrl+shift+n")    -- session.new
