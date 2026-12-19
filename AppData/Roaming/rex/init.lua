@@ -1,21 +1,17 @@
 local P = "ctrl+b" -- tmux-style leader/prefix
 
 -- Unbind original defaults replaced by ctrl+b leader bindings
-rex.unbind("ctrl+/")          -- client.sidebar.toggle
-rex.unbind("ctrl+p")          -- pane.go_to
 rex.unbind("ctrl+shift+t")    -- client.tab.new
 rex.unbind("ctrl+shift+]")    -- client.tab.next
 rex.unbind("ctrl+shift+[")    -- client.tab.previous
 for i = 1, 9 do
   rex.unbind("ctrl+shift+" .. i) -- client.tab.goto
 end
-rex.unbind("ctrl+d")          -- pane.split.right
-rex.unbind("ctrl+shift+d")    -- pane.split.down
 rex.unbind("ctrl+shift+m")    -- pane.copy_mode.enter
 rex.unbind("ctrl+shift+enter") -- pane.zoom
 rex.unbind("ctrl+shift+n")    -- session.new
 for _, dir in ipairs({ "left", "down", "up", "right" }) do
-  rex.unbind("ctrl+alt+shift+" .. dir) -- pane.move.*
+  rex.unbind("alt+shift+" .. dir) -- pane.move.*
 end
 rex.unbind("f1")              -- client.about (free F1 for TUIs like yazi)
 
