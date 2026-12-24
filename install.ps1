@@ -69,6 +69,7 @@ param (
         'my-utils/komoswitch'
         'my-utils/argus'
         'my-utils/ctty'
+        'my-utils/kanata-tray'
     )
 )
 
@@ -105,10 +106,6 @@ scoop bucket add my-utils https://github.com/breakersun/utils-bucket.git
 foreach ($app in $Apps) {
     scoop install $app
 }
-
-# install this for kanata-tray
-scoop bucket add gdm257_scoop-257 https://github.com/gdm257/scoop-257
-scoop install gdm257_scoop-257/kanata-tray
 
 # yazi plugins (reads ~/.config/yazi/package.toml managed by chezmoi)
 ya pkg install
