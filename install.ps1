@@ -99,7 +99,6 @@ if (-not (Get-Command -Name scoop -ErrorAction SilentlyContinue)) {
 }
 
 scoop bucket add extras
-scoop bucket add twpayne https://github.com/twpayne/scoop-bucket
 scoop bucket add nerd-fonts
 scoop bucket add my-utils https://github.com/breakersun/utils-bucket.git
 
