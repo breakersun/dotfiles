@@ -56,7 +56,6 @@ param (
         'bincalc'
         'glow'
         'simplyserial'
-        'tokei'
         'diff-pdf'
         'adb'
         'typora'
