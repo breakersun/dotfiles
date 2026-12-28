@@ -1112,6 +1112,7 @@ rex.bind(P .. ">f", "pane.zoom")                                     -- toggle t
 rex.bind(P .. ">v", "pane.copy_mode.enter")                          -- v  copy-mode
 rex.bind(P .. ">q", "quote_selection")                               -- q  quote selection/clipboard + comment into prompt
 rex.bind("copy/q", "quote_selection", { copy_mode = true })          -- q  in copy-mode: yank selection + quote + comment (use Esc to exit)
+-- ctrl+b > u  ->  fzf_url (bound in plugins/fzf-url setup below)
 rex.bind(P .. ">h", "pane.focus", { direction = "left" })
 rex.bind(P .. ">j", "pane.focus", { direction = "down" })
 rex.bind(P .. ">k", "pane.focus", { direction = "up" })
@@ -1217,4 +1218,25 @@ dofile((os.getenv("APPDATA") or "C:\\Users\\leosu\\AppData\\Roaming") .. "\\rex\
 dofile((os.getenv("APPDATA") or "C:\\Users\\leosu\\AppData\\Roaming") .. "\\rex\\plugins\\leaf\\init.lua").setup({
   wsl_bin = "/home/linuxbrew/.linuxbrew/bin/leaf",
   wsl_path = "/home/leo/.local/bin:/home/linuxbrew/.linuxbrew/bin:/home/leo/.cargo/bin:/usr/local/bin:/usr/bin:/bin",
+})
+
+-- ============================================================================
+-- FZF URL Picker (Windows + WSL / Remote SSH)
+-- ============================================================================
+dofile((os.getenv("APPDATA") or "C:\\Users\\leosu\\AppData\\Roaming") .. "\\rex\\plugins\\fzf-url\\init.lua").setup({
+  key = P .. ">u",
+  patterns = {
+    url          = true,    -- https/http/ftp/file
+    osc8         = true,    -- hidden OSC 8 terminal hyperlinks
+    rex_url      = true,    -- rex:// deep links
+    git          = true,    -- git@host:org/repo -> https://...
+    localhost    = true,    -- localhost:port / [::1]:port
+    www          = true,    -- bare www.domain...
+    ip           = "smart", -- "smart" | "all" | false
+    gh_shorthand = false,   -- quoted 'owner/repo'
+    bare_domain  = false,   -- bare domain.tld/path
+  },
+  extra_patterns = {
+    -- { regex = [[BUG-(\d+)]], url = "http://10.84.4.67:8081/bug-view-$1.html" },
+  },
 })
