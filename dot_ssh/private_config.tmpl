@@ -80,6 +80,30 @@ Host gbrain
     Port 3024
     IdentityFile ~/.ssh/sunlong
 
+Host tcode-01 tcode01
+    HostName 10.84.4.80
+    User tcode
+    Port 3026
+    IdentityFile ~/.ssh/sunlong
+    IdentitiesOnly yes
+    KexAlgorithms -sntrup761x25519-sha512@openssh.com
+
+Host tcode-02 tcode02
+    HostName 10.84.4.80
+    User tcode
+    Port 3028
+    IdentityFile ~/.ssh/sunlong
+    IdentitiesOnly yes
+    KexAlgorithms -sntrup761x25519-sha512@openssh.com
+
+Host ci-runner-01 ci-runner
+    HostName 10.84.4.80
+    User tcode
+    Port 3027
+    IdentityFile ~/.ssh/sunlong
+    IdentitiesOnly yes
+    KexAlgorithms -sntrup761x25519-sha512@openssh.com
+
 Host vm
     HostName 192.168.142.129
     User leo
@@ -116,6 +140,7 @@ Host 10.84.130.212
 Host lab-ubuntu
     HostName 192.168.31.92
     User ad01
+    Port 22
     IdentityFile ~/.ssh/id_rsa_qizhi
 
 # 2026-10-05 域名 frp.888521.xyz 已 flip 到腾讯云，改回直连天翼云 IP
@@ -133,9 +158,14 @@ Host tencent-gmail omnigent
     IdentitiesOnly yes
     # Clash TUN RSTs the sntrup761 KEX reply (same as workhorse/mc2) — drop PQ KEX until Clash DIRECT rule covers this IP
     KexAlgorithms -sntrup761x25519-sha512@openssh.com
+{{- if eq .chezmoi.os "windows" }}
 
-Host hiwonder
-    HostName 192.168.128.51
-    User hiwonder
-    Port 22
-    IdentityFile ~/.ssh/id_ed25519
+# WSL Ubuntu (for Windows Rex -> WSL Rex server)
+Host wsl
+    User leo
+    Port 2222
+    IdentityFile ~/.ssh/sunlong
+    IdentitiesOnly yes
+    # Start WSL on demand and keep it running while connected
+    ProxyCommand wsl.exe -d Ubuntu --exec nc 127.0.0.1 %p
+{{- end }}
