@@ -7,17 +7,12 @@
     Perform the following steps:
     1. Install and configure Scoop (https://scoop.sh/)
     2. Install defined Scoop packages
-    3. Install PSDepend for PowerShell modules management
-    4. Download requiremetns.psd1 from the repo
-    5. Install & import modules from step #4
-    6. Initialize Chezmoi to download and keep dotfiles up to date
+    3. Install yazi plugins
+    4. Initialize Chezmoi to download and keep dotfiles up to date
 #>
 
 [CmdletBinding()]
 param (
-    [System.Uri]$ModuleUri = 'https://raw.githubusercontent.com/breakersun/dotfiles/main/dot_config/requirements.psd1',
-    [System.IO.FileInfo]$ModuleFilePath = "$env:HOMEDRIVE\$env:HOMEPATH\.config",
-
     [String[]]$Apps = @(
         'terminal-icons'
         'psreadline'

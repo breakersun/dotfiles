@@ -3,6 +3,7 @@
 
 README.md
 LICENSE
+docs/
 install.sh
 install.ps1
 *.deb
@@ -15,7 +16,6 @@ display_switch.exe
   OneDrive
   .config/icons
   .config/profile.ps1
-  .config/requirements.psd1
     .config/kanata/
   komorebi.json
   komorebi.bar.json

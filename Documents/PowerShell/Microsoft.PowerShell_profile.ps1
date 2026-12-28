@@ -24,7 +24,6 @@ Set-PSReadlineOption -HistoryNoDuplicates
 Set-PSReadLineOption -ShowToolTips
 
 Invoke-Expression (& { (zoxide init powershell --cmd cd | Out-String) })
-Invoke-Expression (& { (zoxide init powershell | Out-String) })
 
 function tcmd {
     param (
