@@ -208,8 +208,10 @@ fi
 export HOMEBREW_BUNDLE_DUMP_NO_WINGET=1
 export HOMEBREW_BUNDLE_CLEANUP_NO_WINGET=1
 
-# ssh-agent via systemd user service (fixed socket)
-export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
+# Keep forwarded / Rex-managed SSH_AUTH_SOCK; fall back to local systemd ssh-agent only when unset
+if [ -z "${SSH_AUTH_SOCK:-}" ] && [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ssh-agent.socket" ]; then
+    export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ssh-agent.socket"
+fi
 
 eval "$(starship init bash)"
 eval "$(fzf --bash)"

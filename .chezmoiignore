@@ -65,7 +65,7 @@ display_switch.exe
   # .ssh: manage config only; keys / known_hosts stay unmanaged
   .ssh/*
   !.ssh/config
-  !.ssh/leosunsl.pub
+  !.ssh/*.pub
   .tmux.conf
   .config/systemd/
   .config/rex/
@@ -73,6 +73,7 @@ display_switch.exe
 .pi/agent/missions/
 .secrets.env
 .gitconfig.local
+.ssh/config.local
 
 # WSL-only files (skip on non-WSL Linux, Windows, macOS)
 {{- if eq .chezmoi.os "linux" }}

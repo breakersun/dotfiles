@@ -31,21 +31,18 @@ Host oldhome-d1
 
 Host github.com
     User git
-    # vault key (github:leosunsl@outlook.com entry) = breakersun account key
+    IdentityFile ~/.ssh/leosunsl.pub
+    IdentitiesOnly yes
 {{- if eq .chezmoi.os "windows" }}
-    # IdentityFile ~/.ssh/leosunsl
-    # IdentitiesOnly yes
     ProxyCommand powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {{ .chezmoi.homeDir }}\.local\bin\ssh-proxy-cmd.ps1 %h %p
 {{- else }}
-    IdentityFile ~/.ssh/leosunsl
-    IdentitiesOnly yes
     ProxyCommand ~/.local/bin/ssh-proxy-cmd %h %p
 {{- end }}
 
 Host github.work
     HostName github.com
     User git
-    IdentityFile ~/.ssh/sunlong
+    IdentityFile ~/.ssh/sunlong.pub
     IdentitiesOnly yes
 {{- if eq .chezmoi.os "windows" }}
     ProxyCommand powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {{ .chezmoi.homeDir }}\.local\bin\ssh-proxy-cmd.ps1 %h %p
@@ -57,7 +54,8 @@ Host workhorse
     HostName 10.84.4.80
     User omni
     Port 3021
-    IdentityFile ~/.ssh/sunlong
+    IdentityFile ~/.ssh/sunlong.pub
+    IdentitiesOnly yes
     # FlClash TUN RSTs the large sntrup761 KEX reply; drop PQ KEX until Clash DIRECT rule 10.0.0.0/8 lands (2026-09-23)
     KexAlgorithms -sntrup761x25519-sha512@openssh.com
 
@@ -65,7 +63,8 @@ Host symphony
     HostName 10.84.4.80
     User omni
     Port 3023
-    IdentityFile ~/.ssh/sunlong
+    IdentityFile ~/.ssh/sunlong.pub
+    IdentitiesOnly yes
     # FlClash TUN RSTs the large sntrup761 KEX reply; drop PQ KEX until Clash DIRECT rule 10.0.0.0/8 lands (2026-09-23)
     KexAlgorithms -sntrup761x25519-sha512@openssh.com
     # LocalForward from Windows side (2026-10-14)
@@ -76,13 +75,14 @@ Host gbrain
     HostName 10.84.4.80
     User omni
     Port 3024
-    IdentityFile ~/.ssh/sunlong
+    IdentityFile ~/.ssh/sunlong.pub
+    IdentitiesOnly yes
 
 Host tcode-01 tcode01
     HostName 10.84.4.80
     User tcode
     Port 3026
-    IdentityFile ~/.ssh/sunlong
+    IdentityFile ~/.ssh/sunlong.pub
     IdentitiesOnly yes
     KexAlgorithms -sntrup761x25519-sha512@openssh.com
 
@@ -90,7 +90,7 @@ Host tcode-02 tcode02
     HostName 10.84.4.80
     User tcode
     Port 3028
-    IdentityFile ~/.ssh/sunlong
+    IdentityFile ~/.ssh/sunlong.pub
     IdentitiesOnly yes
     KexAlgorithms -sntrup761x25519-sha512@openssh.com
 
@@ -98,7 +98,7 @@ Host ci-runner-01 ci-runner
     HostName 10.84.4.80
     User tcode
     Port 3027
-    IdentityFile ~/.ssh/sunlong
+    IdentityFile ~/.ssh/sunlong.pub
     IdentitiesOnly yes
     KexAlgorithms -sntrup761x25519-sha512@openssh.com
 
@@ -121,25 +121,29 @@ Host 10.84.4.67
     HostName 10.0.1.115
     User "403283/10.84.4.67/ubuntu"
     Port 22
-    IdentityFile ~/.ssh/id_rsa_qizhi
+    IdentityFile ~/.ssh/id_rsa_qizhi.pub
+    IdentitiesOnly yes
 
 Host 10.84.4.80
     HostName 10.0.1.115
     User "403283/10.84.4.80/ubuntu"
     Port 22
-    IdentityFile ~/.ssh/id_rsa_qizhi
+    IdentityFile ~/.ssh/id_rsa_qizhi.pub
+    IdentitiesOnly yes
 
 Host 10.84.130.212
     HostName 10.0.1.115
     User "403283/10.84.130.212/tonly-212"
-    IdentityFile ~/.ssh/id_rsa_qizhi
+    IdentityFile ~/.ssh/id_rsa_qizhi.pub
+    IdentitiesOnly yes
     Port 22
 
 Host lab-ubuntu
     HostName 192.168.31.92
     User ad01
     Port 22
-    IdentityFile ~/.ssh/id_rsa_qizhi
+    IdentityFile ~/.ssh/id_rsa_qizhi.pub
+    IdentitiesOnly yes
 
 # 2026-10-05 域名 frp.888521.xyz 已 flip 到腾讯云，改回直连天翼云 IP
 Host tianyi
@@ -167,3 +171,6 @@ Host wsl
     # Start WSL on demand and keep it running while connected
     ProxyCommand wsl.exe -d Ubuntu --exec nc 127.0.0.1 %p
 {{- end }}
+
+# Machine-local unmanaged fallback keys (e.g. VPS deploy keys used when Bitwarden agent is not forwarded)
+Include ~/.ssh/config.local
