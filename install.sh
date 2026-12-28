@@ -51,8 +51,8 @@ if ! command -v node >/dev/null 2>&1 || \
     echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" \
         | sudo tee /etc/apt/sources.list.d/nodesource.list >/dev/null
     sudo apt update
+    sudo apt install -y nodejs
 fi
-sudo apt install -y nodejs
 
 # Tencent images seed ~/.npmrc with the internal-only mirrors.tencentyun.com registry.
 if npm config get registry 2>/dev/null | grep -q tencentyun; then
