@@ -47,7 +47,7 @@ Host github.com
 Host github.work
     HostName github.com
     User git
-    IdentityFile ~/.ssh/sunlong-work
+    IdentityFile ~/.ssh/sunlong
     IdentitiesOnly yes
 {{- if eq .chezmoi.os "windows" }}
     ProxyCommand powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {{ .chezmoi.homeDir }}\.local\bin\ssh-proxy-cmd.ps1 %h %p

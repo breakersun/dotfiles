@@ -17,7 +17,7 @@
   - **Personal / home / VPS**: `mc2`, `home-huizhou`, `oldhome-d1` (via FRP), `tianyi`, `tencent-gmail` / `omnigent`, `RackNerd`.
   - **Office / lab / VMs**: `Office-D2`, `workhorse`, `symphony` (forwards ports `8000` & `8001`), `gbrain`, `vm`, `office-redmi-router`, `lab-ubuntu`, `hiwonder`.
   - **Qizhi bastion hosts**: `10.84.4.67`, `10.84.4.80`, `10.84.130.212` (routed through bastion `10.0.1.115` with `id_rsa_qizhi`).
-  - **GitHub**: `github.com` (personal `leosunsl`) and `github.work` (`sunlong-work`), both using dynamic `ProxyCommand` wrappers.
+  - **GitHub**: `github.com` (personal `leosunsl`) and `github.work` (`sunlong`), both using dynamic `ProxyCommand` wrappers.
 
 ## Dynamic SSH ProxyCommand Wrappers
 
