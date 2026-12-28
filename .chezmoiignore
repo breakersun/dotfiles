@@ -3,6 +3,7 @@
 
 README.md
 LICENSE
+.github/
 docs/
 install.sh
 install.ps1

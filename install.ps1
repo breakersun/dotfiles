@@ -81,12 +81,22 @@ if ($PSVersionTable.PSVersion.Major -lt 7) {
     break
 }
 
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+    [Security.Principal.WindowsBuiltInRole]::Administrator
+)
+
 write-host 'Configuring Scoop...' -ForegroundColor Magenta
 if (-not (Get-Command -Name scoop -ErrorAction SilentlyContinue)) {
-    Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Force -Verbose  -Scope CurrentUser
-    Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
-    $scoopPath = [System.IO.Path]::Combine($env:USERPROFILE, 'scoop')
-    Add-MpPreference -ExclusionPath $scoopPath
+    Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Force -Verbose -Scope CurrentUser
+    if ($isAdmin) {
+        Invoke-Expression "& {$(Invoke-RestMethod -Uri https://get.scoop.sh)} -RunAsAdmin"
+    } else {
+        Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
+    }
+    if ($isAdmin) {
+        $scoopPath = [System.IO.Path]::Combine($env:USERPROFILE, 'scoop')
+        Add-MpPreference -ExclusionPath $scoopPath
+    }
 }
 
 scoop bucket add extras
@@ -97,21 +107,25 @@ foreach ($app in $Apps) {
     scoop install $app
 }
 
-# yazi plugins (reads ~/.config/yazi/package.toml managed by chezmoi)
-ya pkg install
-
 # for sshfs : 'net use X: \\sshfs\sunlong@10.84.130.211; net use X: /delete'
-chezmoi init --apply breakersun
+if ($env:CI -eq 'true' -and $env:GITHUB_WORKSPACE) {
+    chezmoi init --apply --source $env:GITHUB_WORKSPACE
+} else {
+    chezmoi init --apply breakersun
+}
 
 $hotkeys_dir="$HOME\.local\share\autohotkey_script"
 if (-not (Test-Path $hotkeys_dir)) {
     git clone 'https://github.com/breakersun/autohotkey_script' $hotkeys_dir
 }
-$StartUp="$Env:USERPROFILE\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup"
-$Startup = $Startup -replace ' ', '` '
+$StartUp = Join-Path $Env:APPDATA "Microsoft\Windows\Start Menu\Programs\Startup"
 $autohotLnk = Join-Path $StartUp "autohot.lnk"
-if (-not (Test-Path $autohotLnk)) {
-    gsudo New-Item -ItemType SymbolicLink -Path $StartUp -Name "autohot.lnk" -Value "$hotkeys_dir\startup.ahk"
+if (-not (Test-Path -LiteralPath $autohotLnk)) {
+    if ($isAdmin) {
+        New-Item -ItemType SymbolicLink -Path $StartUp -Name "autohot.lnk" -Value "$hotkeys_dir\startup.ahk" | Out-Null
+    } else {
+        gsudo New-Item -ItemType SymbolicLink -Path $StartUp -Name "autohot.lnk" -Value "$hotkeys_dir\startup.ahk"
+    }
 }
 $viatc_dir="$HOME\.local\share\viatc"
 if (-not (Test-Path $viatc_dir)) {
@@ -120,10 +134,18 @@ if (-not (Test-Path $viatc_dir)) {
 
 $nvimDir = Join-Path $env:LOCALAPPDATA "nvim"
 if (-not (Test-Path $nvimDir)) {
-    git -C $env:LOCALAPPDATA clone git@github.com:breakersun/starter ./nvim
+    git -C $env:LOCALAPPDATA clone https://github.com/breakersun/starter.git ./nvim
 }
 
 $env:Path = [System.Environment]::GetEnvironmentVariable("Path","User") + ";" + [System.Environment]::GetEnvironmentVariable("Path","Machine")
+
+# yazi plugins (reads %APPDATA%\yazi\config\package.toml managed by chezmoi)
+if (Get-Command ya -ErrorAction SilentlyContinue) {
+    ya pkg install
+} else {
+    Write-Warning "ya not found (install sxyazi.yazi via winget / win-base-bundle.ubundle, then run 'ya pkg install')"
+}
+
 npm install picgo hunkdiff -g
 picgo --version
 
@@ -131,14 +153,17 @@ picgo --version
 # bunx would auto-fetch on first use, but pre-install so first paint works
 # even offline and without the cold-start lag. Config: ~/.config/ccstatusline/
 bun install -g ccstatusline
-Start-Process "https://www.notion.so/hitme/ba9d263f7f6b40f4a317eb9c6719e508"
-write-host 'Please replace $home\.picgo\config.json' -ForegroundColor Magenta
-ii -path $home\.picgo
+if ($env:CI -ne 'true') {
+    Start-Process "https://www.notion.so/hitme/ba9d263f7f6b40f4a317eb9c6719e508"
+    write-host 'Please replace $home\.picgo\config.json' -ForegroundColor Magenta
+    New-Item -ItemType Directory -Force -Path "$HOME\.picgo" | Out-Null
+    ii -path "$HOME\.picgo"
 
-# activate
-Start-Process "https://github.com/TGSAN/CMWTAT_Digital_Edition/releases"
-Start-Process "https://www.listary.com/download-completion?version=stable"
-Start-Process "http://iyoung.ysepan.com/?xzpd=1"
+    # activate
+    Start-Process "https://github.com/TGSAN/CMWTAT_Digital_Edition/releases"
+    Start-Process "https://www.listary.com/download-completion?version=stable"
+    Start-Process "http://iyoung.ysepan.com/?xzpd=1"
+}
 
 # restore key files from keepassxc cli
 # keepassxc-cli attachment-export \
