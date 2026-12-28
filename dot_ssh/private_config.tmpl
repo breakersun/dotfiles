@@ -8,7 +8,7 @@ Host mc2
     HostName mc2.888521.xyz
     Port 2222
     User root
-    IdentityFile ~/.ssh/sunlong
+    IdentityFile ~/.ssh/leosunsl.pub
     IdentitiesOnly yes
     # Clash TUN RSTs the sntrup761 KEX reply (same as workhorse, 2026-10-06) — drop PQ KEX until Clash DIRECT rule lands
     KexAlgorithms -sntrup761x25519-sha512@openssh.com
@@ -22,14 +22,12 @@ Host Office-D2
     HostName 192.168.128.1
     Port 22
     User admin
-    IdentityFile ~/.ssh/sunlong
 
 # 2026-10-14 Windows 侧改走 frp 隧道 (替代已废弃的 connect.exe SOCKS 代理); 家庭内网可直连 192.168.123.1:22
 Host oldhome-d1
     HostName frp.888521.xyz
     User admin
     Port 16022
-    IdentityFile ~/.ssh/sunlong
 
 Host github.com
     User git
@@ -154,7 +152,7 @@ Host tencent-gmail omnigent
     HostName 124.222.162.148
     User ubuntu
     Port 2222
-    IdentityFile ~/.ssh/sunlong
+    IdentityFile ~/.ssh/leosunsl.pub
     IdentitiesOnly yes
     # Clash TUN RSTs the sntrup761 KEX reply (same as workhorse/mc2) — drop PQ KEX until Clash DIRECT rule covers this IP
     KexAlgorithms -sntrup761x25519-sha512@openssh.com
@@ -164,7 +162,7 @@ Host tencent-gmail omnigent
 Host wsl
     User leo
     Port 2222
-    IdentityFile ~/.ssh/sunlong
+    IdentityFile ~/.ssh/leosunsl.pub
     IdentitiesOnly yes
     # Start WSL on demand and keep it running while connected
     ProxyCommand wsl.exe -d Ubuntu --exec nc 127.0.0.1 %p

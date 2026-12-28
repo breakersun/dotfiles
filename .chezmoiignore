@@ -65,6 +65,7 @@ display_switch.exe
   # .ssh: manage config only; keys / known_hosts stay unmanaged
   .ssh/*
   !.ssh/config
+  !.ssh/leosunsl.pub
   .tmux.conf
   .config/systemd/
   .config/rex/
