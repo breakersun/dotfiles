@@ -40,7 +40,7 @@ This repository is a standard [chezmoi](https://www.chezmoi.io/) source director
 ├── dot_claude/               # Claude Code keybindings & output style
 ├── dot_gemini/               # Gemini MCP config
 ├── dot_local/
-│   ├── bin/                  # kpx-load, ssh-proxy-cmd, ssh-proxy-cmd.ps1
+│   ├── bin/                  # ssh-proxy-cmd, ssh-proxy-cmd.ps1
 │   └── share/ahk_v2/         # AutoHotkey v2 context-sensitive hotkeys
 │
 ├── Documents/PowerShell/     # PowerShell 7 profile (synced with OneDrive copy)
@@ -64,8 +64,8 @@ This repository is a standard [chezmoi](https://www.chezmoi.io/) source director
 
 No plaintext API keys or private SSH keys are committed:
 
-- **KeePassXC vault**: `install.sh` downloads `keepass-xc.kdbx` via WebDAV into `~/.config/keepassxc/` and exports SSH keys (`leosunsl`, `sunlong`) to `~/.ssh/`.
-- **Shell secrets**: `~/.local/bin/kpx-load` extracts KeePassXC entry attributes into `~/.secrets.env` (mode `600`), which `dot_bashrc` sources.
+- **Bitwarden vault**: self-hosted at `https://nodewarden.888521.top` (MS Store Bitwarden Desktop + built-in SSH Agent on Windows; `bitwarden-cli` / `bw` pre-configured on Linux). Chezmoi tracks only public `.pub` key nametags (`leosunsl.pub`, `sunlong.pub`, `id_rsa_qizhi.pub`).
+- **Shell secrets**: `~/.secrets.env` (mode `600`, unmanaged) is sourced by `dot_bashrc`.
 - **Git local overrides**: `dot_gitconfig.tmpl` includes `~/.gitconfig.local` (ignored by git if absent).
 - **Clink secrets**: `AppData/Local/clink/clink_start.lua` reads `secrets.lua` beside it (modeled by `secrets.lua.template`, never committed).
 - **Pi MCP tokens**: pulled from `SECOND_BRAIN_TOKEN` env or dynamically from `~/.pi/agent/auth.json` at runtime.

@@ -28,14 +28,9 @@ Both wrappers follow the active shell/system proxy automatically and fall back t
 | Linux / WSL | `~/.local/bin/ssh-proxy-cmd` | `SSH_PROXY_DIRECT=1` → `ALL_PROXY/HTTPS_PROXY/HTTP_PROXY` → probe `7890`, `52306`, `52345`, `20170`, `20172` → direct `nc` |
 | Windows | `~/.local/bin/ssh-proxy-cmd.ps1` | `SSH_PROXY_DIRECT=1` → proxy env vars → WinINet registry (`HKCU\...\Internet Settings`) → direct `connect.exe` |
 
-## KeePassXC Secret Loader (`dot_local/bin/executable_kpx-load`)
+## Key Separation & Public Nametags
 
-Pulls one or more attributes from a KeePassXC entry into `~/.secrets.env` (mode `600`) with a single password prompt, replacing matching `VAR=` lines atomically while preserving unrelated entries:
-
-```bash
-kpx-load "Work/Sub/entry" VAR_NAME
-kpx-load "Work/Sub/entry" ENV_VAR:AttrName
-```
+Chezmoi tracks only public `.pub` key nametags (`leosunsl.pub` for personal `breakersun` + personal servers, `sunlong.pub` for company `LeoSunTL` + internal VMs, and `id_rsa_qizhi.pub` for Qizhi bastion). On Windows, Bitwarden Desktop's SSH Agent supplies the private keys directly; on Linux servers needing unattended access, machine-local deploy keys go in unmanaged `~/.ssh/config.local` (included at the bottom of `~/.ssh/config`).
 
 ## systemd User Service
 

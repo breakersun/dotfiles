@@ -8,21 +8,14 @@ Designed for Ubuntu/Debian (including Tencent Cloud images and WSL 2). Safe to r
 
 ### Steps performed
 
-1. **Homebrew (Linuxbrew)**: installs `brew`, adds `brew shellenv` to `~/.bashrc`, installs `neovim`.
-2. **APT packages**: `openssh-server`, `curl`, `git`, `ripgrep`, `tmux`, `build-essential`, `unzip`, `fd-find`, `keepassxc`, `git-delta`, `gh`, `git-lfs`.
-   - Clipboard tool is environment-aware: `wl-clipboard` on WSL, `xclip` on desktop Linux (`DISPLAY` set), neither on headless servers.
-   - Automatically falls back from `mirrors.tencentyun.com` to `mirrors.cloud.tencent.com` if the internal mirror returns NXDOMAIN (e.g. under transparent proxy DNS hijack).
-3. **Node.js 24 LTS**: installed via NodeSource APT repo (distro `npm` is intentionally avoided because it pulls Node 18, below Pi's >=22.19 requirement).
-   - Switches `npm` registry away from `mirrors.tencentyun.com` to `registry.npmmirror.com` if needed.
-4. **Vault-first GitHub identity**:
-   - Prompts for WebDAV password (with `set +x` and `curl -K -` so the password never hits `ps`).
-   - Downloads `~/.config/keepassxc/keepass-xc.kdbx` and checks the KeePass magic header (`03d9a29a`).
-   - Exports `leosunsl` and `sunlong` keypairs to `~/.ssh/` (mode `600`).
-   - Starts `ssh-agent`, adds `leosunsl`, and verifies `ssh -T git@github.com` succeeds before cloning anything.
-5. **Neovim & Homebrew CLI tools**: clones `breakersun/starter` to `~/.config/nvim`, then installs `fzf`, `starship`, `zoxide`, `trzsz-go`, `difftastic`, and `zsuroy/ctty/ctty`.
-6. **Chezmoi apply**: pulls existing repo if present, then runs `chezmoi init --apply git@github.com:breakersun/dotfiles.git`.
-7. **AI & editor tooling**: installs `@earendil-works/pi-coding-agent` globally via `sudo npm`, `bun` + `ccstatusline`, and `vim-plug`.
-8. **Containers**: installs Docker (via Aliyun mirror if missing) and `lazydocker`.
+1. **APT packages**: `openssh-server`, `curl`, `git`, `ripgrep`, `jq`, `tmux`, `build-essential`, `unzip`, `fd-find`, `git-delta`, `gh`, `git-lfs` (plus `wl-clipboard` on WSL or `xclip` on desktop Linux).
+   - Automatically falls back from `mirrors.tencentyun.com` to `mirrors.cloud.tencent.com` if the internal mirror returns NXDOMAIN.
+2. **Node.js 24 LTS**: installed via NodeSource APT repo (switches `npm` registry from `mirrors.tencentyun.com` to `registry.npmmirror.com` if needed).
+3. **Homebrew (Linuxbrew) + CLI toolchain**: installs `brew` non-interactively, then installs `neovim`, `fzf`, `starship`, `zoxide`, `trzsz-go`, `difftastic`, `chezmoi`, `lazydocker`, `bitwarden-cli`, `zsuroy/ctty/ctty`, and `oven-sh/bun/bun`, and sets `bw config server https://nodewarden.888521.top`.
+4. **Atuin**: installs `~/.atuin/bin/{atuin,env}` non-interactively.
+5. **Neovim & Chezmoi dotfiles**: clones `breakersun/starter` and runs `chezmoi init --apply --force` over HTTPS (zero prompts; uses `--source "$GITHUB_WORKSPACE"` in CI).
+6. **AI & editor tooling**: installs `@earendil-works/pi-coding-agent`, `ccstatusline`, and `vim-plug`.
+7. **Containers**: installs Docker if missing (uses Aliyun mirror only on CN mirror hosts).
 
 ## Windows (`install.ps1`)
 
@@ -45,5 +38,5 @@ Requires **PowerShell 7+** (exits early with download links on Windows PowerShel
 
 ## Post-Install Checklist
 
-- **Linux/WSL**: run `kpx-load` to populate `~/.secrets.env` (e.g. `SECOND_BRAIN_TOKEN`), then enable `systemctl --user enable --now ssh-agent.service`.
+- **Linux/WSL**: populate `~/.secrets.env` (e.g. via `bw login` / `bw unlock`), and on servers needing unattended SSH access add a machine-scoped deploy key in `~/.ssh/config.local`.
 - **Windows**: copy `AppData/Local/clink/secrets.lua.template` → `secrets.lua` and fill `ocr`; place `~/.picgo/config.json`.

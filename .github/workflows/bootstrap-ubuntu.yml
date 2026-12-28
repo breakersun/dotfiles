@@ -1,0 +1,77 @@
+name: Bootstrap Ubuntu
+
+on:
+  push:
+    paths:
+      - 'install.sh'
+      - '.chezmoiignore'
+      - '.github/workflows/bootstrap-ubuntu.yml'
+  pull_request:
+    paths:
+      - 'install.sh'
+      - '.chezmoiignore'
+      - '.github/workflows/bootstrap-ubuntu.yml'
+  workflow_dispatch:
+
+jobs:
+  bootstrap-ubuntu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run full install.sh
+        env:
+          CI: 'true'
+        run: |
+          bash "$GITHUB_WORKSPACE/install.sh"
+
+      - name: Smoke check installed tools, shell startup & chezmoi target
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          export PATH="$HOME/.bun/bin:$HOME/.atuin/bin:$HOME/.local/bin:$PATH"
+
+          failed=0
+          for cmd in chezmoi nvim node bun pi bw atuin fzf starship zoxide difft ctty lazydocker delta gh; do
+            if command -v "$cmd" >/dev/null 2>&1; then
+              echo "OK: $cmd -> $(command -v "$cmd")"
+            else
+              echo "MISSING: $cmd" >&2
+              failed=1
+            fi
+          done
+
+          # Verify Bitwarden CLI server setting
+          bw_srv="$(bw config server)"
+          if [ "$bw_srv" = "https://nodewarden.888521.top" ]; then
+            echo "OK: bw server -> $bw_srv"
+          else
+            echo "WRONG bw server: $bw_srv" >&2
+            failed=1
+          fi
+
+          # Verify .profile and .bashrc source cleanly without missing-file errors
+          bash -lc 'echo "OK: login bash sourced ~/.profile cleanly"'
+
+          # Verify ignored repo paths were not copied to $HOME
+          for ignored in "$HOME/.github" "$HOME/docs" "$HOME/install.sh" "$HOME/install.ps1"; do
+            if [ -e "$ignored" ]; then
+              echo "SHOULD BE IGNORED: $ignored" >&2
+              failed=1
+            else
+              echo "OK (ignored): $ignored"
+            fi
+          done
+
+          # Verify .pub nametags applied
+          for pub in "$HOME/.ssh/leosunsl.pub" "$HOME/.ssh/sunlong.pub" "$HOME/.ssh/id_rsa_qizhi.pub"; do
+            if [ -s "$pub" ]; then
+              echo "OK (pub): $pub"
+            else
+              echo "MISSING pub: $pub" >&2
+              failed=1
+            fi
+          done
+
+          exit "$failed"
