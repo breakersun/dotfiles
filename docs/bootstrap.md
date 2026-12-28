@@ -32,7 +32,7 @@ Requires **PowerShell 7+** (exits early with download links on Windows PowerShel
 
 1. **Scoop**: sets `RemoteSigned` for `CurrentUser`, installs Scoop, adds Defender exclusion for `~/scoop`.
 2. **Buckets**: adds `extras`, `nerd-fonts`, and custom `my-utils` (`https://github.com/breakersun/utils-bucket.git`).
-3. **Apps**: installs CLI/dev/desktop tools from `$Apps`, including `terminal-icons`, `psreadline`, `zoxide`, `psfzf`, `bat`, `chezmoi`, `fd`, `fzf`, `neovim`, `ripgrep`, `rclone`, `starship`, `lazygit`, `FiraCode-NF`, `Maple-Mono-NF-CN`, `vscode`, `keepassxc`, `nodejs`, `bun`, `sfsu`, `clink`, `sshs`, `trzsz`, `kanata`, `komorebi`, and `my-utils/{komoswitch,argus,ctty,kanata-tray}`.
+3. **Apps**: installs CLI/dev/desktop tools from `$Apps`, including `terminal-icons`, `psreadline`, `zoxide`, `psfzf`, `bat`, `chezmoi`, `fd`, `fzf`, `neovim`, `ripgrep`, `rclone`, `starship`, `lazygit`, `FiraCode-NF`, `Maple-Mono-NF-CN`, `vscode`, `nodejs`, `bun`, `sfsu`, `clink`, `sshs`, `trzsz`, `kanata`, `komorebi`, and `my-utils/{komoswitch,argus,ctty,kanata-tray}`.
 4. **Yazi plugins**: runs `ya pkg install` (reads `package.toml`).
 5. **Chezmoi**: runs `chezmoi init --apply breakersun`.
 6. **External hotkey/editor repos**: clones `autohotkey_script`, `ViATc-English`, and `breakersun/starter` (Neovim config into `%LOCALAPPDATA%\nvim`).
@@ -41,7 +41,7 @@ Requires **PowerShell 7+** (exits early with download links on Windows PowerShel
 
 ## Baseline Winget Bundle
 
-`win-base-bundle.ubundle` is a UniGetUI export capturing core winget/MS Store apps (Snipaste, AutoHotkey v1, Listary, Git, OpenSSH Beta, PowerShell 7, SSHFS-Win, WinFsp, Beyond Compare 5, WeType, TortoiseGit, PowerToys, LeePanel, Yazi).
+`win-base-bundle.ubundle` is a UniGetUI export capturing core winget/MS Store apps (Snipaste, AutoHotkey v1, Bitwarden, Listary, Git, OpenSSH Beta, PowerShell 7, SSHFS-Win, WinFsp, Beyond Compare 5, WeType, TortoiseGit, PowerToys, LeePanel, Yazi).
 
 ## Post-Install Checklist
 

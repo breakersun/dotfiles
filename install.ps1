@@ -41,7 +41,6 @@ param (
         'Maple-Mono-NF-CN'
         'ditto'
         'vscode'
-        'keepassxc'
         'nodejs'
         'bun'
         'global'
@@ -164,16 +163,3 @@ if ($env:CI -ne 'true') {
     Start-Process "https://www.listary.com/download-completion?version=stable"
     Start-Process "http://iyoung.ysepan.com/?xzpd=1"
 }
-
-# restore key files from keepassxc cli
-# keepassxc-cli attachment-export \
-#     "%USERPROFILE%\OneDrive\keepass_data\keepass-xc.kdbx" \
-#     android adbkey.pub \
-#     "%USERPROFILE%\.android\adbkey.pub"
-#
-# keepassxc-cli attachment-export \
-#     "%USERPROFILE%\OneDrive\keepass_data\keepass-xc.kdbx" \
-#     android adbkey \
-#     "%USERPROFILE%\.android\adbkey"
-#
-# $env:GH_TOKEN = keepassxc-cli show C:\Users\leosu\OneDrive\keepass_data\keepass-xc.kdbx "github" -a "GH_TOKEN"

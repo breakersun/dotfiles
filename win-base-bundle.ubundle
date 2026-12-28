@@ -24,6 +24,12 @@
       }
     },
     {
+      "Id": "9PJSDV0VPK04",
+      "Name": "Bitwarden",
+      "Source": "msstore",
+      "ManagerName": "winget"
+    },
+    {
       "Id": "Bopsoft.Listary",
       "Name": "Listary",
       "Version": "6.3",
