@@ -1208,6 +1208,11 @@ fi
 })
 
 -- ============================================================================
+-- Remote Hosts
+-- ============================================================================
+dofile((os.getenv("APPDATA") or "C:\\Users\\leosu\\AppData\\Roaming") .. "\\rex\\hosts.lua")
+
+-- ============================================================================
 -- Quote Selection / Citation Action
 -- ============================================================================
 dofile((os.getenv("APPDATA") or "C:\\Users\\leosu\\AppData\\Roaming") .. "\\rex\\actions\\quote_selection.lua")
