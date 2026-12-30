@@ -1160,7 +1160,7 @@ rex.action({
       end
     end
     local script = [[
-export PATH="/home/leo/.local/bin:/home/linuxbrew/.linuxbrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+export PATH="$HOME/.local/bin:/home/linuxbrew/.linuxbrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 wid="$1"
 pause() {
   read -r -t 0.05 -n 1000 -s _ 2>/dev/null || true
@@ -1210,25 +1210,25 @@ fi
 -- ============================================================================
 -- Remote Hosts
 -- ============================================================================
-dofile((os.getenv("APPDATA") or "C:\\Users\\leosu\\AppData\\Roaming") .. "\\rex\\hosts.lua")
+require("hosts")
 
 -- ============================================================================
 -- Quote Selection / Citation Action
 -- ============================================================================
-dofile((os.getenv("APPDATA") or "C:\\Users\\leosu\\AppData\\Roaming") .. "\\rex\\actions\\quote_selection.lua")
+require("actions.quote_selection")
 
 -- ============================================================================
 -- Leaf (WSL bridge)
 -- ============================================================================
-dofile((os.getenv("APPDATA") or "C:\\Users\\leosu\\AppData\\Roaming") .. "\\rex\\plugins\\leaf\\init.lua").setup({
+require("plugins.leaf").setup({
   wsl_bin = "/home/linuxbrew/.linuxbrew/bin/leaf",
-  wsl_path = "/home/leo/.local/bin:/home/linuxbrew/.linuxbrew/bin:/home/leo/.cargo/bin:/usr/local/bin:/usr/bin:/bin",
+  wsl_path = "$HOME/.local/bin:/home/linuxbrew/.linuxbrew/bin:$HOME/.cargo/bin:/usr/local/bin:/usr/bin:/bin",
 })
 
 -- ============================================================================
 -- FZF URL Picker (Windows + WSL / Remote SSH)
 -- ============================================================================
-dofile((os.getenv("APPDATA") or "C:\\Users\\leosu\\AppData\\Roaming") .. "\\rex\\plugins\\fzf-url\\init.lua").setup({
+require("plugins.fzf-url").setup({
   key = P .. ">u",
   patterns = {
     url          = true,    -- https/http/ftp/file

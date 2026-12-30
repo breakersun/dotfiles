@@ -3,9 +3,8 @@
 -- `leaf` binary via `wsl.exe` without clobbering Windows PATH or POSIX paths.
 --
 -- Usage in %APPDATA%\rex\init.lua:
---   dofile((os.getenv("APPDATA") or "") .. "\\rex\\plugins\\leaf\\init.lua").setup({
+--   require("plugins.leaf").setup({
 --     wsl_bin = "/home/linuxbrew/.linuxbrew/bin/leaf",
---     wsl_path = "/home/leo/.local/bin:/home/linuxbrew/.linuxbrew/bin:/home/leo/.cargo/bin:/usr/local/bin:/usr/bin:/bin",
 --   })
 
 local M = {}
@@ -18,9 +17,9 @@ local ASK_KEY = "ctrl+shift+a"
 local WAKE = "\27[24~"
 
 local DEFAULT_WSL_PATH = table.concat({
-  "/home/leo/.local/bin",
+  "$HOME/.local/bin",
   "/home/linuxbrew/.linuxbrew/bin",
-  "/home/leo/.cargo/bin",
+  "$HOME/.cargo/bin",
   "/usr/local/bin",
   "/usr/bin",
   "/bin",
@@ -95,9 +94,11 @@ function M.setup(opts)
       out[#out + 1] = "--cd"
       out[#out + 1] = wsl_dir
     end
-    out[#out + 1] = "--"
-    out[#out + 1] = "env"
-    out[#out + 1] = "PATH=" .. wsl_path
+    out[#out + 1] = "-e"
+    out[#out + 1] = "sh"
+    out[#out + 1] = "-c"
+    out[#out + 1] = 'export PATH="' .. wsl_path .. '"; exec "$@"'
+    out[#out + 1] = "leaf"
     out[#out + 1] = wsl_bin
     for _, part in ipairs({ ... }) do out[#out + 1] = part end
     return out

@@ -21,7 +21,25 @@ local shells = {
 
 -- Resolve windowless GUI-subsystem clipboard helper (rexclip.exe, built with /target:winexe)
 -- so rex.exec never flashes a Windows console window.
-local CLIP = (os.getenv("APPDATA") or "C:\\Users\\leosu\\AppData\\Roaming") .. "\\rex\\actions\\rexclip.exe"
+local function resolve_rexclip()
+  local info = debug and debug.getinfo and debug.getinfo(1, "S")
+  local src = info and info.source and info.source:gsub("^@", "")
+  local dir = src and src:match("^(.*)[\\/][^\\/]+$")
+  if dir and dir ~= "" then
+    return dir .. "\\rexclip.exe"
+  end
+  local appdata = os.getenv("APPDATA")
+  if not appdata or appdata == "" then
+    local profile = os.getenv("USERPROFILE")
+    if profile and profile ~= "" then
+      appdata = profile .. "\\AppData\\Roaming"
+    end
+  end
+  return assert(appdata, "cannot locate rexclip.exe: APPDATA and USERPROFILE are unset")
+    .. "\\rex\\actions\\rexclip.exe"
+end
+
+local CLIP = resolve_rexclip()
 
 local function clip_read()
   local res = rex.exec({ CLIP, "get" })
