@@ -29,8 +29,8 @@
   esc    f1   f2   f3   f4   f5   f6   f7   f8   f9   f10  f11  f12
   grv     1    2    3    4    5    6    7    8    9    0    -    =    bspc
   tab     q    w    e    r    t    y    u    i    o    p    [    ]    \
-  @caps   a   @s   @d   @f    g    h    j    k    l    ;    '    ret
-  lsft    z    x    c    v    b    n   @m   @,   @.   @/    rsft
+  @caps   a    s    d    f    g    h    j    k    l    ;    '    ret
+  lsft    z    x    c    v    b    n    m    ,    .    /    rsft
   lctl   lmet @lalt           spc            ralt rctl
   left    down up   right
 )
@@ -70,10 +70,6 @@
   _      _    _    _
 )
 
-(deftemplate dual-action (tap-action hold-action)
-  (tap-hold-release $tap-time $hold-time $tap-action $hold-action)
-)
-
 (defalias
   caps  (tap-hold-press $tap-time $hold-time (layer-switch vim) (layer-toggle vim))
   caps_ (layer-switch main)
@@ -88,15 +84,6 @@
   t_   (cmd rexapp)
   ,_   pgup
   ._   pgdn
-
-;;     how row layout
-  f    (t! dual-action f lsft)
-  d    (t! dual-action d lctl)
-  s    (t! dual-action s lalt)
-  m    (t! dual-action m rsft)
-  ,    (t! dual-action , rctl)
-  .    (t! dual-action . ralt)
-  /    (t! dual-action / rmet)
 
   lalt (tap-hold-press $tap-time $hold-time lalt (layer-while-held komo))
   kmt  (cmd komorebic toggle-float)
