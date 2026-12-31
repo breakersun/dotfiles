@@ -1,0 +1,31 @@
+{
+  "mcpServers": {
+    "firecrawl": {
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mcp.firecrawl.dev/v2/mcp-oauth"
+      ],
+      "command": "npx",
+      "disabled": false
+    },
+    "thunderbird-mail": {
+      "args": [
+        "D:\\Tools\\thunderbird-mcp\\mcp-bridge.cjs"
+      ],
+      "command": "/mnt/c/Users/leosu/scoop/apps/nodejs-lts/current/node.exe",
+      "disabled": false
+    },
+    "warden": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "[ -f \"$HOME/.secrets.env\" ] && . \"$HOME/.secrets.env\"; exec npx -y @icoretech/warden-mcp@latest --stdio"
+      ],
+      "env": {
+        "KEYCHAIN_SYNC_ON_WRITE": "false",
+        "KEYCHAIN_TEXT_COMPAT_MODE": "structured_json"
+      }
+    }
+  }
+}

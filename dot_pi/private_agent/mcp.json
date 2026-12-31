@@ -47,18 +47,18 @@
       "exposure": "direct",
       "description": "Search GitHub repo docs/issues/commits, read files, list directory structure"
     },
-    "mysetup": {
-      "url": "https://mysetup.ai/mcp",
-      "description": "mysetup.ai: browse community AI setups, compare with yours, prepare drafts (read-only scope)",
-      "oauth": {
-        "scope": "setup:read"
-      }
-    },
     "atuin": {
       "command": "/home/leo/.atuin/bin/atuin",
       "args": [
         "mcp"
       ]
+    },
+    "thunderbird-mail": {
+      "command": "/mnt/c/Users/leosu/scoop/apps/nodejs-lts/current/node.exe",
+      "args": [
+        "D:\\Tools\\thunderbird-mcp\\mcp-bridge.cjs"
+      ],
+      "description": "Read, search, organize, and draft emails via local Thunderbird (Exchange EWS)"
     }
   }
 }
