@@ -136,3 +136,17 @@ if ! command -v docker >/dev/null 2>&1; then
     fi
     rm -f get-docker.sh
 fi
+
+# ── 8. Post-install reminder (zero-prompt; skipped in CI or when ~/.secrets.env exists) ──
+set +x
+if [ "${CI:-}" != "true" ] && [ ! -s "$HOME/.secrets.env" ]; then
+    cat <<'EOF'
+
+==> Next step: restore ~/.secrets.env from Vaultwarden (Secure Note: dotfiles-secrets.env)
+    bw login   # first time only (server already set to https://nodewarden.888521.top)
+    export BW_SESSION="$(bw unlock --raw)"
+    (umask 077 && bw get notes "dotfiles-secrets.env" > ~/.secrets.env)
+    bw lock && unset BW_SESSION
+    # Or populate manually from ~/.secrets.env.example
+EOF
+fi
