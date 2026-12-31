@@ -38,5 +38,5 @@ Requires **PowerShell 7+** (exits early with download links on Windows PowerShel
 
 ## Post-Install Checklist
 
-- **Linux/WSL**: populate `~/.secrets.env` (e.g. via `bw login` / `bw unlock`), and on servers needing unattended SSH access add a machine-scoped deploy key in `~/.ssh/config.local`.
+- **Linux/WSL**: copy `~/.secrets.env.example` → `~/.secrets.env` (`chmod 600 ~/.secrets.env`) and populate keys (e.g. via `bw login` / `bw unlock`); on servers needing unattended SSH access, add a machine-scoped deploy key in `~/.ssh/config.local`.
 - **Windows**: copy `AppData/Local/clink/secrets.lua.template` → `secrets.lua` and fill `ocr`; place `~/.picgo/config.json`.

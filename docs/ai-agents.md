@@ -22,8 +22,8 @@ Runtime state, caches, `npm/`, `sessions/`, and third-party extensions are exclu
 - `brain` (`https://brain.888521.top/mcp`, direct, `SECOND_BRAIN_TOKEN`)
 - `zai-mcp-server` (`@z_ai/mcp-server@latest`, deferred, vision/OCR/video tools)
 - `web-search-prime`, `web-reader`, `zread` (Zhipu/BigModel MCP endpoints, key read from `~/.pi/agent/auth.json`)
-- `mysetup` (OAuth read-only)
 - `atuin` (local `atuin mcp`)
+- `thunderbird-mail` (WSL → Windows `node.exe` bridge to local Thunderbird MCP)
 
 ## Claude Code (`dot_claude/`, `dot_config/ccstatusline/`)
 
@@ -34,4 +34,4 @@ Runtime state, caches, `npm/`, `sessions/`, and third-party extensions are exclu
 ## OpenCode & Gemini
 
 - **OpenCode** (`dot_config/opencode/opencode.json`): enables `2nd-brain` (remote) and `atuin` (local MCP).
-- **Gemini** (`dot_gemini/config/mcp_config.json`): configures `firecrawl` via `npx -y mcp-remote`.
+- **Antigravity / Gemini** (`dot_gemini/config/private_mcp_config.json`): configures `firecrawl` (`npx -y mcp-remote`), `thunderbird-mail` (Windows `node.exe` bridge), and `warden` (`@icoretech/warden-mcp`, loads `BW_*` secrets from `~/.secrets.env` at runtime).

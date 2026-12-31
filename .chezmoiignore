@@ -70,6 +70,7 @@ display_switch.exe
   .config/systemd/
   .config/rex/
   .t3/
+  .secrets.env.example
 {{ end }}
 .pi/agent/missions/
 .secrets.env
