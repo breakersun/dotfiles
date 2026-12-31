@@ -66,7 +66,7 @@ This repository is a standard [chezmoi](https://www.chezmoi.io/) source director
 No plaintext API keys or private SSH keys are committed:
 
 - **Bitwarden vault**: self-hosted at `https://nodewarden.888521.top` (MS Store Bitwarden Desktop + built-in SSH Agent on Windows; `bitwarden-cli` / `bw` pre-configured on Linux). Chezmoi tracks only public `.pub` key nametags (`leosunsl.pub`, `sunlong.pub`, `id_rsa_qizhi.pub`).
-- **Shell secrets**: `~/.secrets.env` (mode `600`, unmanaged, modeled by `dot_secrets.env.example`) is sourced by `dot_bashrc` and by MCP wrappers (e.g. `warden` in `dot_gemini/config/private_mcp_config.json`).
+- **Shell secrets**: `~/.secrets.env` (mode `600`, unmanaged, modeled by `dot_secrets.env.example`, backed up in Vaultwarden Secure Note `dotfiles-secrets.env`) is sourced by `dot_bashrc` and by MCP wrappers (e.g. `warden` in `dot_gemini/config/private_mcp_config.json`).
 - **Git local overrides**: `dot_gitconfig.tmpl` includes `~/.gitconfig.local` (ignored by git if absent).
 - **Clink secrets**: `AppData/Local/clink/clink_start.lua` reads `secrets.lua` beside it (modeled by `secrets.lua.template`, never committed).
 - **Pi MCP tokens**: pulled from `SECOND_BRAIN_TOKEN` env or dynamically from `~/.pi/agent/auth.json` at runtime.

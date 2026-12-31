@@ -38,5 +38,12 @@ Requires **PowerShell 7+** (exits early with download links on Windows PowerShel
 
 ## Post-Install Checklist
 
-- **Linux/WSL**: copy `~/.secrets.env.example` → `~/.secrets.env` (`chmod 600 ~/.secrets.env`) and populate keys (e.g. via `bw login` / `bw unlock`); on servers needing unattended SSH access, add a machine-scoped deploy key in `~/.ssh/config.local`.
+- **Linux/WSL**: restore `~/.secrets.env` from Vaultwarden Secure Note `dotfiles-secrets.env` (creates mode `600` from the first byte):
+  ```bash
+  bw login   # first time only (install.sh already configures https://nodewarden.888521.top)
+  export BW_SESSION="$(bw unlock --raw)"
+  (umask 077 && bw get notes "dotfiles-secrets.env" > ~/.secrets.env)
+  bw lock && unset BW_SESSION
+  ```
+  (Or populate manually from `~/.secrets.env.example`: `cp ~/.secrets.env.example ~/.secrets.env && chmod 600 ~/.secrets.env`.) On servers needing unattended SSH access, add a machine-scoped deploy key in `~/.ssh/config.local`.
 - **Windows**: copy `AppData/Local/clink/secrets.lua.template` → `secrets.lua` and fill `ocr`; place `~/.picgo/config.json`.
