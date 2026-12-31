@@ -79,6 +79,7 @@ display_switch.exe
 .secrets.env
 .gitconfig.local
 .ssh/config.local
+AppData/Roaming/Listary/
 
 # WSL-only files (skip on non-WSL Linux, Windows, macOS)
 {{- if eq .chezmoi.os "linux" }}
