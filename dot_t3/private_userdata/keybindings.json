@@ -1,5 +1,25 @@
 [
   {
+    "key": "mod+shift+h",
+    "command": "composer.host",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "mod+shift+l",
+    "command": "composer.previousWorktree",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "mod+shift+k",
+    "command": "pullRequest.copyNumber",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "mod+shift+p",
+    "command": "thread.pin",
+    "when": "!terminalFocus"
+  },
+  {
     "key": "ctrl+tab",
     "command": "thread.next",
     "when": "isDesktop"

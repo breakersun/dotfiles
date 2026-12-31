@@ -29,6 +29,7 @@ display_switch.exe
   win-base-bundle.ubundle
   .local/beyondcompare.bat
   .local/bin/restore-picgo-config.ps1
+  .local/bin/ssh-proxy-cmd.ps1
   .local/share/ahk_v2/
   .picgo/
   .glzr/
@@ -74,6 +75,7 @@ display_switch.exe
   .t3/
   .secrets.env.example
   .atuin/
+  .local/bin/ssh-proxy-cmd
 {{ end }}
 .pi/agent/missions/
 .picgo/config.json
