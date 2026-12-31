@@ -73,6 +73,7 @@ display_switch.exe
   .config/rex/
   .t3/
   .secrets.env.example
+  .atuin/
 {{ end }}
 .pi/agent/missions/
 .picgo/config.json
