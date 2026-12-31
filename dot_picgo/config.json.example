@@ -1,0 +1,16 @@
+{
+  "picBed": {
+    "uploader": "aliyun",
+    "current": "aliyun",
+    "aliyun": {
+      "accessKeyId": "",
+      "accessKeySecret": "",
+      "bucket": "snip",
+      "area": "oss-cn-heyuan",
+      "path": "img/",
+      "customUrl": "",
+      "options": ""
+    }
+  },
+  "picgoPlugins": {}
+}

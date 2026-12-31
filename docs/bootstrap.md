@@ -25,12 +25,12 @@ Requires **PowerShell 7+** (exits early with download links on Windows PowerShel
 
 1. **Scoop**: sets `RemoteSigned` for `CurrentUser`, installs Scoop, adds Defender exclusion for `~/scoop`.
 2. **Buckets**: adds `extras`, `nerd-fonts`, and custom `my-utils` (`https://github.com/breakersun/utils-bucket.git`).
-3. **Apps**: installs CLI/dev/desktop tools from `$Apps`, including `terminal-icons`, `psreadline`, `zoxide`, `psfzf`, `bat`, `chezmoi`, `fd`, `fzf`, `neovim`, `ripgrep`, `rclone`, `starship`, `lazygit`, `FiraCode-NF`, `Maple-Mono-NF-CN`, `vscode`, `nodejs`, `bun`, `sfsu`, `clink`, `sshs`, `trzsz`, `kanata`, `komorebi`, and `my-utils/{komoswitch,argus,ctty,kanata-tray}`.
+3. **Apps**: installs CLI/dev/desktop tools from `$Apps`, including `terminal-icons`, `psreadline`, `zoxide`, `psfzf`, `bat`, `bitwarden-cli`, `chezmoi`, `fd`, `fzf`, `neovim`, `ripgrep`, `rclone`, `starship`, `lazygit`, `FiraCode-NF`, `Maple-Mono-NF-CN`, `vscode`, `nodejs`, `bun`, `sfsu`, `clink`, `sshs`, `trzsz`, `kanata`, `komorebi`, and `my-utils/{komoswitch,argus,ctty,kanata-tray}`, and points `bw` to `https://nodewarden.888521.top`.
 4. **Yazi plugins**: runs `ya pkg install` (reads `package.toml`).
 5. **Chezmoi**: runs `chezmoi init --apply breakersun`.
 6. **External hotkey/editor repos**: clones `autohotkey_script`, `ViATc-English`, and `breakersun/starter` (Neovim config into `%LOCALAPPDATA%\nvim`).
 7. **Global JS tools**: installs `picgo` and `hunkdiff` via `npm`, and `ccstatusline` via `bun`.
-8. **Manual follow-ups**: opens reference pages and `~/.picgo` so local configs can be placed.
+8. **Manual follow-ups**: opens reference pages and, if `~/.picgo/config.json` is missing, prints the `restore-picgo-config.ps1` reminder.
 
 ## Baseline Winget Bundle
 
@@ -46,4 +46,10 @@ Requires **PowerShell 7+** (exits early with download links on Windows PowerShel
   bw lock && unset BW_SESSION
   ```
   (Or populate manually from `~/.secrets.env.example`: `cp ~/.secrets.env.example ~/.secrets.env && chmod 600 ~/.secrets.env`.) On servers needing unattended SSH access, add a machine-scoped deploy key in `~/.ssh/config.local`.
-- **Windows**: copy `AppData/Local/clink/secrets.lua.template` → `secrets.lua` and fill `ocr`; place `~/.picgo/config.json`.
+- **Windows**:
+  - Restore `~/.picgo/config.json` from Vaultwarden Secure Note `Personal / picgo-config.json` (writes UTF-8 without BOM and restricts ACL to current user):
+    ```powershell
+    restore-picgo-config.ps1
+    ```
+    (Or copy `~/.picgo/config.json.example` → `~/.picgo/config.json` and fill in `accessKeyId` / `accessKeySecret` manually.)
+  - Copy `AppData/Local/clink/secrets.lua.template` → `secrets.lua` and fill `ocr`.

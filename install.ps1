@@ -20,6 +20,7 @@ param (
         'psfzf'
         'gcc'
         'bat'
+        'bitwarden-cli'
         'chezmoi'
         'fd'
         'fzf'
@@ -138,6 +139,14 @@ if (-not (Test-Path $nvimDir)) {
 
 $env:Path = [System.Environment]::GetEnvironmentVariable("Path","User") + ";" + [System.Environment]::GetEnvironmentVariable("Path","Machine")
 
+# Point Bitwarden CLI to self-hosted vault when not yet configured
+if (Get-Command bw -ErrorAction SilentlyContinue) {
+    $bwServer = ((bw config server --nointeraction 2>$null) | Out-String).Trim()
+    if ($bwServer -ne 'https://nodewarden.888521.top') {
+        bw config server https://nodewarden.888521.top --nointeraction | Out-Null
+    }
+}
+
 # yazi plugins (reads %APPDATA%\yazi\config\package.toml managed by chezmoi)
 if (Get-Command ya -ErrorAction SilentlyContinue) {
     ya pkg install
@@ -154,9 +163,14 @@ picgo --version
 bun install -g ccstatusline
 if ($env:CI -ne 'true') {
     Start-Process "https://www.notion.so/hitme/ba9d263f7f6b40f4a317eb9c6719e508"
-    write-host 'Please replace $home\.picgo\config.json' -ForegroundColor Magenta
-    New-Item -ItemType Directory -Force -Path "$HOME\.picgo" | Out-Null
-    ii -path "$HOME\.picgo"
+    $picgoConfig = Join-Path $HOME '.picgo\config.json'
+    if (-not (Test-Path -LiteralPath $picgoConfig)) {
+        New-Item -ItemType Directory -Force -Path "$HOME\.picgo" | Out-Null
+        Write-Host ""
+        Write-Host "==> Next step: restore ~/.picgo/config.json from Vaultwarden (Personal / picgo-config.json)" -ForegroundColor Magenta
+        Write-Host "    restore-picgo-config.ps1" -ForegroundColor Cyan
+        Write-Host "    # Or populate manually from ~/.picgo/config.json.example" -ForegroundColor DarkGray
+    }
 
     # activate
     Start-Process "https://github.com/TGSAN/CMWTAT_Digital_Edition/releases"

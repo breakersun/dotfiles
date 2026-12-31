@@ -28,7 +28,9 @@ display_switch.exe
   AppData/Local/clink/clink_settings
   win-base-bundle.ubundle
   .local/beyondcompare.bat
+  .local/bin/restore-picgo-config.ps1
   .local/share/ahk_v2/
+  .picgo/
   .glzr/
   # pi agent: only settings are managed; runtime state / cc-switch-owned / reproducible paths excluded
   .pi/agent/auth.json
@@ -73,6 +75,7 @@ display_switch.exe
   .secrets.env.example
 {{ end }}
 .pi/agent/missions/
+.picgo/config.json
 .secrets.env
 .gitconfig.local
 .ssh/config.local
